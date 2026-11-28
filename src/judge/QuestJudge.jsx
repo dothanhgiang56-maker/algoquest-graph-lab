@@ -1,0 +1,126 @@
+import React, { useEffect, useRef, useState } from "react";
+import { judge } from "./run";
+import { suites } from "./suites";
+import "./judge.css";
+
+const starter =
+  "#include <iostream>\nusing namespace std;\n\nint main() {\n    // Read the input and print your answer.\n}\n";
+
+export default function QuestJudge({ id, attempt, onResult }) {
+  const suite = suites[id];
+  const report =
+    attempt?.version === suite.version &&
+    Array.isArray(attempt.rows) &&
+    attempt.rows.length === suite.cases.length
+      ? attempt
+      : null;
+  const [source, setSource] = useState(attempt?.source ?? starter);
+  const [status, setStatus] = useState(""),
+    [error, setError] = useState("");
+  const running = useRef(null);
+  useEffect(
+    () => () => {
+      running.current?.abort();
+    },
+    [],
+  );
+  async function submit() {
+    if (running.current || !source.trim()) return;
+    const controller = new AbortController();
+    running.current = controller;
+    setError("");
+    try {
+      const result = await judge(id, source, controller.signal, setStatus);
+      if (!controller.signal.aborted) await onResult(result);
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e.message);
+    } finally {
+      running.current = null;
+      if (!controller.signal.aborted) setStatus("");
+    }
+  }
+  const passed = report?.rows.filter((row) => !row.reason).length ?? 0;
+  return (
+    <section className="judge">
+      <h3>Solution judge</h3>
+      <p>{suite.format}</p>
+      <p className="judge-limits">
+        Pass all {suite.cases.length} tests · 2 s and 64 MiB per test
+      </p>
+      <label htmlFor="quest-source">C++26 solution</label>
+      <textarea
+        id="quest-source"
+        className="source-editor"
+        value={source}
+        maxLength={16000}
+        readOnly={!!status}
+        spellCheck={false}
+        onChange={(e) => setSource(e.target.value)}
+      />
+      <button
+        className="primary"
+        disabled={!!status || !source.trim()}
+        onClick={submit}
+      >
+        Submit solution
+      </button>
+      <span className="judge-status" role="status">
+        {status}
+      </span>
+      {error && <p role="alert">{error}</p>}
+      {report && (
+        <div className="judge-summary" aria-live="polite">
+          <strong className={passed === suite.cases.length ? "pass" : "fail"}>
+            Last submission ·{" "}
+            {passed === suite.cases.length ? "Accepted" : "Failed"}
+          </strong>
+          <p>
+            {suite.cases.length} tests · {passed} passed ·{" "}
+            {suite.cases.length - passed} failed ·{" "}
+            {Math.round((100 * passed) / suite.cases.length)}%
+          </p>
+          {report.compileError && (
+            <pre aria-label="Compilation diagnostics">
+              {report.compileError}
+            </pre>
+          )}
+        </div>
+      )}
+      {suite.cases.map(([title, input, expected], i) => {
+        const row = report?.rows[i];
+        return (
+          <details key={title}>
+            <summary>
+              {title}
+              <span className={row ? (row.reason ? "fail" : "pass") : ""}>
+                {row ? (row.reason ? "FAIL" : "PASS") : "Not run"}
+              </span>
+            </summary>
+            <dl>
+              <dt>Input</dt>
+              <dd>
+                <pre>{input}</pre>
+              </dd>
+              <dt>Expected output</dt>
+              <dd>
+                <pre>{expected}</pre>
+              </dd>
+              <dt>Actual output</dt>
+              <dd>
+                <pre>
+                  {row
+                    ? row.actual === null
+                      ? "Unavailable"
+                      : row.actual || "(empty)"
+                    : "Awaiting submission"}
+                </pre>
+              </dd>
+            </dl>
+            {row?.reason && <p className="fail">{row.reason}</p>}
+            {row?.stderr && <pre aria-label="Standard error">{row.stderr}</pre>}
+          </details>
+        );
+      })}
+    </section>
+  );
+}

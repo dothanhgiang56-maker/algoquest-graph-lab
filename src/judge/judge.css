@@ -1,0 +1,62 @@
+.dialog.quest {
+  width: min(680px, calc(100% - 28px));
+}
+.judge {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 14px;
+}
+.judge h3 {
+  font-size: 19px;
+  font-weight: 600;
+}
+.judge label,
+.judge dt {
+  display: block;
+  font-size: 14px;
+  margin: 12px 0 5px;
+  color: #d4d9e8;
+}
+.judge .source-editor {
+  height: 150px;
+  font-size: 14px;
+}
+.judge .judge-limits,
+.judge-status {
+  font-size: 13px;
+  color: var(--muted);
+}
+.judge-status {
+  margin-left: 8px;
+}
+.judge .pass {
+  color: #88dfb4;
+}
+.judge .fail {
+  color: #ffaaa8;
+}
+.judge details,
+.judge-summary {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 9px 12px;
+}
+.judge details summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.judge summary span {
+  float: right;
+  font: 600 13px var(--mono);
+}
+.judge pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  font: 14px/1.45 var(--mono);
+  background: #101727;
+  padding: 8px;
+  border-radius: 4px;
+}
