@@ -16,9 +16,13 @@ const js = (await asset(script[1]))
   .replace(/<\/script/gi, "<\\/script");
 let css = (await asset(stylesheet[1])).toString();
 for (const [url, filename] of css.matchAll(
-  /url\(["']?(\/assets\/[^)"']+\.woff2)["']?\)/g,
+  /url\(["']?([^)"']+\.woff2)["']?\)/g,
 )) {
-  const font = await asset(filename);
+  const fontPath = new URL(
+    filename,
+    new URL(stylesheet[1], "https://offline.invalid/"),
+  ).pathname;
+  const font = await asset(fontPath);
   css = css.replace(
     url,
     () => "url(data:font/woff2;base64," + font.toString("base64") + ")",

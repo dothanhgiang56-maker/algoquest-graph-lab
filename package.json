@@ -8,7 +8,7 @@
     "prebuild": "node scripts/prepare-compiler.mjs",
     "test": "node --test tests/trace.test.mjs tests/judge.test.mjs tests/graph.test.mjs",
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/offline.mjs",
+    "build": "vite build --base=./ && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
