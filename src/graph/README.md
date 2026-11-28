@@ -1,12 +1,12 @@
 # Graph Lab
 
-Open **Simulator → Graph Lab**. The Algorithm tab preserves the existing Prefix Sum and C++ tools.
+Choose **DFS**, **BFS** or **Dijkstra** on the Dashboard. Each card opens its own simulator route directly. Prefix Sum and the custom C++ tools remain available from the Prefix Sum card. The former Algorithm / Graph Lab tab bar has been removed.
 
 Graph Lab offers BFS, iterative DFS and Dijkstra as editable **JavaScript subset** templates. All three run through the same Acorn AST interpreter; the selected template never decides which animation plays. Changing the code changes its execution. This editor does not compile C++.
 
 Build a directed/undirected, weighted/unweighted graph with the canvas tools or connection form. Click two nodes in Connect mode to create an edge. Select an edge label to edit its weight. Move nodes by dragging or using arrow keys when a node has keyboard focus; drag the background to pan, scroll or use the buttons to zoom. Auto layout arranges nodes on a circle; Fit centers the current graph. Reciprocal directed edges render separately. Self-loops and parallel edges are intentionally rejected. Zero weights are accepted, negative weights are rejected. Switching to undirected is rejected if reciprocal pairs would become duplicate edges.
 
-Run prepares an execution trace in a dedicated Worker, then plays it at the chosen speed. Step Forward can prepare a trace without autoplay. Pause preserves the current snapshot; backward/forward restore variables, frontier, visited nodes, active edge, distances and path from immutable snapshots. Reset returns to the initial state. Graph topology, start/end or code changes invalidate the trace. Moving nodes or adjusting the viewport does not. Leaving the module cancels its Worker and playback timer. Graph/code drafts are stored under the separate sessionStorage key `algoquest:graph-workspace:v1`.
+Run prepares an execution trace in a dedicated Worker, then plays it at the chosen speed. Step Forward can prepare a trace without autoplay. Pause preserves the current snapshot; backward/forward restore variables, frontier, visited nodes, active edge, distances and path from immutable snapshots. Reset returns to the initial state. Graph topology, start/end or code changes invalidate the trace. Moving nodes or adjusting the viewport does not. Leaving the module cancels its Worker and playback timer. Graph/code drafts are stored separately per algorithm under `algoquest:graph-workspace:v1:DFS`, `:BFS` and `:Dijkstra`. Existing matching drafts in the old shared key are read for compatibility.
 
 ## Execution API
 

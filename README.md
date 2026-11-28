@@ -1,91 +1,119 @@
 # AlgoQuest
 
-Prototype học Prefix Sum bằng React, Vite, Tailwind CSS và lucide-react. Giao diện dùng tiếng Anh. Tiến trình lưu trên trình duyệt tại khóa `algoquest:v1`.
+Không gian học thuật toán bằng React, Vite, Tailwind CSS và lucide-react. Chọn một thuật toán, chạy mô phỏng từng bước, giải bài C++ và theo dõi thành tích trên cùng giao diện.
 
-## Graph Lab
+## Phạm vi hiện tại
 
-Mở **Simulator → Graph Lab** để tạo đồ thị và chạy BFS, DFS hoặc Dijkstra. Có thể sửa đỉnh/cạnh, trọng số, hướng cạnh, chọn điểm đầu/cuối, kéo thả, thu phóng và theo dõi từng bước. Editor đồ thị dùng **tập con JavaScript**, bộ phân tích AST Acorn và API `graph`/`viz`; không nhận diện tên thuật toán để phát animation. Bảng biến, Queue/Stack, khoảng cách và đường đi lấy từ lần thực thi code thực tế trong Worker có giới hạn tài nguyên. Công cụ C++ và Prefix Sum cũ ở tab **Algorithm**.
+Đợt nâng cấp này tập trung vào giao diện và trải nghiệm học, theo yêu cầu làm UX/UI trước. **Chưa triển khai database, đăng ký, đăng nhập hay hồ sơ tài khoản.** Tiến độ hiện được lưu trong trình duyệt trên thiết bị đang dùng, không đồng bộ giữa thiết bị. Không cần API key hoặc dịch vụ trả phí.
 
-Xem [hướng dẫn Graph Lab](src/graph/README.md) và [báo cáo kiểm thử](src/graph/VERIFICATION.md). Bản HTML ngoại tuyến bao gồm cả Graph Lab. `npm test` hiện chạy 18 kiểm thử, gồm 8 kiểm thử cũ và 10 kiểm thử đồ thị.
+## Chạy dự án
 
-## Trình diễn ngay
-
-Mở **dist/AlgoQuest.html** bằng Microsoft Edge hoặc Chrome. Tệp đã nhúng JavaScript, CSS, font và hình minh họa. Có thể chép riêng tệp này sang máy trình diễn và mở khi máy mất mạng.
-
-1. Chọn **Start Quest** trên Dashboard. Dùng **Play** để chạy hoặc **Next Step** để giải thích từng phép tính.
-2. Ở bước 9, tổng đang là 7 và `pre[2]` còn trống. Bước 10 ghi giá trị 7. **Previous Step** khôi phục chính xác bước 9.
-3. Ở bước 17, đọc `pre[4] − pre[1] = 15 − 6 = 9` và đối chiếu với `1 + 5 + 3 = 9`.
-4. Trong **Quests**, mở một thử thách, nhập chương trình C++26 và chọn **Submit solution**. Mở từng ca kiểm thử để xem input, expected output, actual output và nguyên nhân lỗi. Vượt qua toàn bộ ca của bài để nhận XP và BYTE.
-5. Hoàn thành cả ba để nhận **Prefix Explorer**, 250 XP và tổng cộng 450 BYTE. Chọn **View Achievement** để xem mã xác minh mô phỏng và đổi ba collectible.
-6. Dùng **Reset Demo** ở cuối sidebar hoặc trong menu trên mobile để chuẩn bị lượt trình diễn mới. **Reset** bên trong Simulator chỉ đưa mô phỏng về bước 1.
-
-Để tiếp tục một lượt học, dùng cùng trình duyệt và cùng địa chỉ hoặc đường dẫn tệp.
-
-## Quản lý máy chấm
-
-Dữ liệu đề và phần thưởng nằm trong `src/model.js`. Mỗi ID Quest liên kết tới một bộ ca công khai trong `src/judge/suites.js`. Mỗi ca có dạng `[tên, input, expectedOutput]`. Khi thêm hoặc sửa ca, cập nhật `version` của bộ đề và chạy `npm test`. Bài Range Sum dùng một đoạn đóng, Multiple Range Queries dùng nhiều đoạn trên cùng mảng và Subarray Sum đếm đoạn con liên tiếp có tổng bằng mục tiêu. Chỉ các token số nguyên và thứ tự câu trả lời được so sánh. Dấu cách và xuống dòng được chấp nhận.
-
-Clang biên dịch một lần cho mỗi lần nộp. Mỗi ca chạy trong một Web Worker và một WASI instance riêng, với stdin/stdout/stderr cục bộ. Giới hạn chương trình là 64 MiB bộ nhớ tuyến tính, 2 giây mỗi ca và tổng cộng 4 KiB stdout/stderr. Mã nguồn tối đa 16.000 ký tự, thời hạn biên dịch 120 giây. Đóng dialog sẽ hủy lần chấm đang chạy.
-
-Trình duyệt lưu bài nộp gần nhất của từng Quest trong trường tùy chọn `attempts` của khóa `algoquest:v1`, cùng một lần ghi với tiến trình và phần thưởng. Mở lại dialog để xem kết quả đã lưu. Lần nộp sai sau khi đã đạt vẫn được ghi nhận, thành tích và số dư đã kiếm được được bảo toàn. Máy chấm dùng cho luyện tập ngoại tuyến với test công khai. Người kiểm soát trình duyệt có thể đọc test và sửa localStorage.
-
-**Kiểm thử Judge System.** Trên Edge ở localhost và trên tệp HTML mở khi tắt mạng, ba lời giải đúng đạt tổng cộng 15/15 ca. Ba lời giải chỉ in đáp án ví dụ đạt 1/5 ca mỗi bài. Đã kiểm tra số âm, số 0, tổng 64-bit, kết quả sai định dạng, lỗi cú pháp, chương trình trap, timeout, vượt giới hạn output và giới hạn tăng bộ nhớ WASM. Các lượt kiểm tra bao gồm đọc lại kết quả sau reload, dữ liệu tiến trình từ phiên bản trước, nộp lặp, mở khóa achievement và đổi đủ ba vật phẩm. Lệnh `npm test` hiện chạy 18 test, gồm cả Graph Lab. Build production thành công. Dự án chưa cấu hình lệnh lint.
-
-## Mô phỏng mã C++ của bạn
-
-Trong **Simulator → Load code**, nút **Compile & run** dùng Clang 22.1.8 để biên dịch và chạy chương trình có `main()` trong một Web Worker. Mặc định là **C++26 (preview)** với cờ `-std=c++26`. Chọn **C++23** để dùng `-std=c++23`. Trình biên dịch, linker và thư viện libc++/WASI đều nằm trong bản bàn giao. Lần biên dịch đầu tiên nạp toolchain khi cần. Bản HTML độc lập cũng đã nhúng bộ công cụ này.
-
-Để thử tính năng mới, chọn **Insert example → C++26 pack indexing → Compile & run**. Kết quả là `42`. Có thể nhập văn bản cho chương trình ở **Standard input**, xem output, exit code và chẩn đoán của Clang. Nút **Stop** kết thúc tác vụ đang chạy. Mục tiêu biên dịch là `wasm32-wasi`; các tính năng ngôn ngữ và thư viện phụ thuộc Clang/libc++ được đóng gói. Header tương thích `bits/stdc++.h` tập hợp các header chuẩn thường dùng trong Competitive Programming.
-
-**Simulate code** tạo snapshot cho tập con C++ mô tả bên dưới. Bộ điều khiển bước và highlight biến áp dụng cho chế độ này.
-
-1. Mở **Simulator → Load code**. Dán các câu lệnh hoặc một chương trình có `int main()`. Có thể chọn ví dụ tìm giá trị lớn nhất, bubble sort hoặc binary search trong **Insert example**.
-2. Nếu dùng `cin`, nhập các số nguyên cách nhau bằng dấu cách hoặc xuống dòng trong **Standard input**. Chọn **Simulate code** để tạo các bước từ chính mã và dữ liệu này.
-3. Dùng **Next Step**, **Previous Step**, **Play**, **Pause** và **Reset**. Ô cyan biểu thị lần đọc, ô tím biểu thị lần ghi. Mỗi bước lưu dòng nguồn, biến đang trong phạm vi, giá trị mảng, lượng input đã đọc và nội dung `cout`. Các bước lặp có thể quay lại cùng một dòng mã.
-4. **Edit code** cho phép sửa chương trình và chạy lại. **Back to Prefix Sum** quay về bài học. Mã đã áp dụng và input được giữ khi tải lại trong cùng tab. **Reset Demo** xóa cả chương trình tùy chỉnh của tab.
-
-Bộ mô phỏng chạy ngoại tuyến với một tập con C++ cho thuật toán số nguyên. Hỗ trợ `int`, `long long`, `bool`, mảng một chiều, `vector`, `if/else`, `for`, `while`, `break`, `continue`, `cin/cout`, `min`, `max`, `abs`, `swap`, `size()` và `push_back()`. Dùng `++` và `--` trong câu lệnh riêng hoặc phần cập nhật của `for`. Giới hạn mỗi trace là 1.500 bước, mỗi mảng hoặc vector là 128 phần tử. Phép tính số nguyên nằm trong miền chính xác ±(2⁵³ − 1). Hàm tự định nghĩa, đệ quy, con trỏ và các thư viện C++ khác nằm ngoài phạm vi phiên bản này.
-
-Biểu thức hỗ trợ hằng số thập phân, `pow()`, `sqrt()` và ép kiểu `int(...)`. Ví dụ `kt = int(pow(a, 0.5));` cho `kt = 10` với `a = 100` và `kt = 31` với `a = 1000`.
-
-Lỗi cú pháp, thiếu input, truy cập ngoài mảng và vòng lặp vượt giới hạn hiển thị ngay trong trình soạn thảo. Có thể sửa rồi chạy lại hoặc nhấn Escape để trở về lần mô phỏng trước.
-
-## Chạy từ mã nguồn
-
-Trong thư mục chứa `package.json`, dùng Node.js 22.12 trở lên và npm.
+Yêu cầu Node.js 22 trở lên và npm.
 
 ```sh
 npm ci
-npm test
 npm run dev
 ```
 
-Mở địa chỉ Local do Vite in ra trong terminal. Sau lần cài dependency đầu tiên, các lệnh chạy và build sử dụng tài nguyên cục bộ.
+Mở địa chỉ được in trong terminal, mặc định là `http://127.0.0.1:5173/`.
 
 ```sh
+npm test
 npm run build
 npm run preview
 ```
 
-Build tạo ứng dụng tĩnh trong `dist/` và bản trình diễn độc lập `dist/AlgoQuest.html`. Máy dùng để bàn giao chạy Node.js 26.13.1, npm 11.20.0 và Vite 6.4.6. Lệnh build đã hoàn tất với exit code 0.
+Không có bước khởi tạo database, migration, seed hoặc `.env` trong giai đoạn giao diện này. `npm ci` tải thư viện từ npm; quá trình học và chấm bài không cần dịch vụ AI hoặc máy chủ bên ngoài. Dự án chưa cấu hình lệnh lint hay TypeScript.
 
-## Kết quả kiểm thử trực tiếp
+## Giao diện và điều hướng
 
-Đã chạy bằng Microsoft Edge headless với Playwright, trên máy chủ local và trên tệp HTML mở từ ổ đĩa. Các ca kiểm thử dùng hồ sơ trình duyệt riêng.
+- **Dashboard:** 5 thẻ thuật toán, có tìm kiếm và lọc theo Searching / Graphs / Arrays. Toàn bộ thẻ bấm được bằng chuột hoặc bàn phím.
+- **Simulator:** tự mở đúng thuật toán từ URL, có giải thích, độ phức tạp, điều khiển bước và tốc độ. Không còn thanh chọn Algorithm / Graph Lab.
+- **Quests:** 19 bài, lọc theo thuật toán, độ khó, trạng thái và từ khóa. Cửa sổ bài tập chia đề/code trên desktop; trên màn hình nhỏ có tab Problem và Code & tests. Code đang soạn được giữ trong phiên trình duyệt.
+- **Achievements:** 11 thành tích với tiến độ, trạng thái khóa/mở và ngày mở khóa, được tính từ những bài đã chấm thành công.
+- **Rewards:** giữ cửa hàng BYTE và các collectible đã có. Thành tích chuyển sang trang Achievements; không hiển thị xác minh blockchain mô phỏng.
+- Thanh điều hướng bên trái chuyển thành thanh dưới trên điện thoại. Các nút, biểu mẫu và cửa sổ có trạng thái focus; hiệu ứng tôn trọng reduced motion.
 
-| Luồng | Kết quả quan sát |
-| --- | --- |
-| Dashboard → Simulator | Start Quest dùng được bằng Enter. Bước 1 vô hiệu hóa Previous Step. |
-| Tua lùi | Bước 10 → 9 trả `pre[2]` về “—”, giữ `sum = 7` và chọn dòng 3. |
-| Phát mô phỏng | Pause giữ nguyên bước sau 2,1 giây. Next Step khi đang phát dừng autoplay. Rời màn hình dừng timer và quay lại giữ đúng bước. |
-| Truy vấn cuối | Bước 17 cho `pre = [2, 6, 7, 12, 15]`, kết quả 9 và phép cộng đối chiếu đúng. Play, Next Step đều bị vô hiệu hóa. |
-| Easy và Daily Quest | Hai lần bấm hoàn thành liên tiếp chỉ nhận 50 XP, 100 BYTE, tiến độ 1/3. Mở lại và tải lại vẫn giữ nguyên. Daily Quest hiển thị Completed today. |
-| Đổi avatar | Số dư giảm từ 100 về 0. Avatar vẫn là Owned sau reload. Vật phẩm thiếu tiền bị khóa và ghi rõ phần còn thiếu. |
-| Medium và Hard | Sau khi đã mua avatar, số dư là 350 BYTE, 250 XP, Level 3, tiến độ 3/3. Popup mở khóa dẫn đến Rewards. Refresh giữ nguyên transaction ID và popup không tự mở lại. |
-| Hai vật phẩm cuối | Đổi hết 350 BYTE, cả ba vật phẩm hiển thị Owned. |
-| Hai loại Reset | Reset trong Simulator giữ toàn bộ tiến trình học. Escape hủy dialog Reset Demo. Xác nhận Reset Demo trên mobile trả về Dashboard ban đầu, dừng timer và giữ khóa localStorage của ứng dụng khác. |
-| Ngày và dữ liệu lỗi | Cả khóa hoàn thành từ ngày trước hiển thị Course complete. JSON hỏng trả về Level 1 và 0/3. |
-| Bố cục và ngoại tuyến | Đã chụp và xem Dashboard, Simulator ở 390 px và 1440 px. Cả hai kích thước đều vừa chiều ngang. Các lượt kiểm thử bật reduced motion, chặn HTTP ngoài localhost và ghi nhận 0 yêu cầu ra ngoài, 0 lỗi JavaScript. |
-| C++ tùy chỉnh | Trên localhost và HTML ngoại tuyến, đã chạy bubble sort ra `1 2 3 4 5`, binary search với input 9 ra chỉ số 4 và chương trình dán mới dùng `cin`, `swap`, `cout` ra `5 8`. |
-| Điều khiển của mã tùy chỉnh | Đã kiểm tra highlight dòng và hai ô bị hoán đổi, lùi qua cin/swap/cout, Play/Pause, tự dừng cuối, Reset, sửa mã lỗi, Escape, reload và chuyển về Prefix Sum. Ở 390 px, vùng mảng tự cuộn tới ô 99 mà trang vẫn vừa chiều ngang. |
-| Trình biên dịch | Trên Edge qua localhost và tệp HTML với mạng tắt, C++26 chạy ví dụ pack indexing ra 42 và trả `__cplusplus = 202400L`. C++23 báo lỗi cú pháp đó, trả `__cplusplus = 202302L` và chạy được `std::expected`, hàm đệ quy và stdin. Đã kiểm tra `ranges::sort`, mã thoát 2, dừng chương trình đang chạy, biên dịch lại và chuyển về mô phỏng. |
+Các URL có thể mở trực tiếp, tải lại và dùng nút Back/Forward:
+
+| Màn hình                    | Đường dẫn sau tên miền                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| Dashboard                   | `#dashboard`                                                                                    |
+| Binary Search               | `#simulator/binary-search`                                                                      |
+| DFS                         | `#simulator/dfs`                                                                                |
+| BFS                         | `#simulator/bfs`                                                                                |
+| Dijkstra                    | `#simulator/dijkstra`                                                                           |
+| Prefix Sum và C++ tùy chỉnh | `#simulator/prefix-sum`                                                                         |
+| Tất cả bài tập              | `#quests`                                                                                       |
+| Bài tập một thuật toán      | `#quests/dfs`, `#quests/bfs`, `#quests/dijkstra`, `#quests/binary-search`, `#quests/prefix-sum` |
+| Thành tích                  | `#achievements`                                                                                 |
+| Collectible                 | `#rewards`                                                                                      |
+
+URL cũ `#simulator`, `#quests` và `#rewards` vẫn hoạt động. `#simulator` mặc định mở Prefix Sum.
+
+## Mô phỏng
+
+**Binary Search:** nhập 1–20 số nguyên đã sắp xếp và mục tiêu. Mô phỏng tính các bước từ dữ liệu này, chỉ rõ lo/mid/hi, vùng loại bỏ và kết quả tìm thấy/không tìm thấy. Có Play/Pause/Replay, tiến/lùi, Reset và tốc độ. Dữ liệu không hợp lệ có thông báo và không thay thế lần mô phỏng hợp lệ trước đó.
+
+**DFS / BFS / Dijkstra:** giữ canvas chỉnh đỉnh/cạnh, hướng cạnh, trọng số, chọn điểm đầu/cuối, kéo thả, zoom, fit, auto layout, code editor, bảng biến, frontier, khoảng cách và đường đi. Mỗi thuật toán giữ bản nháp đồ thị/code riêng trong phiên. BFS mặc định dùng đồ thị không trọng số; Dijkstra dùng trọng số không âm.
+
+Các đồ thị chạy từ code thật trong tập con JavaScript được thông dịch bằng Acorn trong Worker. Không dùng tên thuật toán để phát animation định sẵn. [Hướng dẫn API và giới hạn](src/graph/README.md).
+
+**Prefix Sum:** giữ mô phỏng chạy tổng và truy vấn đoạn. Nút **Load code** tiếp tục mở công cụ C++ hiện có: Compile & run chạy Clang/libc++/WASI trong Worker; Simulate code tạo trace cho tập con C++ được hỗ trợ. Ví dụ có tìm max, bubble sort, binary search và C++26 pack indexing. Biên dịch C++ và trace C++ là hai khả năng khác nhau; trace không hỗ trợ mọi cú pháp mà Clang biên dịch được.
+
+## Bài tập và chấm bài
+
+Ba bài Prefix Sum cũ được giữ lại. Các bài mới gồm:
+
+| Nhóm          | Bài tập                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| Binary Search | Find the Target                                                                                |
+| DFS           | Into the Depths; Who's Next?; Separate Worlds; Full Circle; A Way Through                      |
+| BFS           | One Layer at a Time; Your Place in Line; The Shortest Way; Count the Hops; Across the Grid     |
+| Dijkstra      | The Cost of a Journey; Every Destination; Leave a Trail; Beyond Reach; One Source, Many Routes |
+
+Mỗi bài có đề, định dạng input/output, giới hạn, ví dụ, gợi ý, yêu cầu kết quả, độ khó, XP/BYTE và các test công khai. Các bài đồ thị quy định rõ thứ tự duyệt và cách xử lý hòa để đáp án xác định.
+
+Nộp bài dùng lại bộ chấm C++ hiện có: biên dịch một lần, chạy từng test trong Worker/WASI riêng và đối chiếu các token số nguyên. Thời hạn biên dịch 120 giây; mỗi test có giới hạn 2 giây, 64 MiB bộ nhớ tuyến tính và 4 KiB output. Có thông báo tiến độ, Cancel run, lỗi biên dịch, kết quả từng test và bài nộp gần nhất. Đóng cửa sổ bài tập hủy lần chấm đang chạy.
+
+Chỉ vượt toàn bộ test mới được ghi hoàn thành. XP/BYTE chỉ thưởng một lần cho mỗi bài, kể cả nộp lặp. Test và dữ liệu được xử lý trong trình duyệt, phù hợp học và luyện tập; đây chưa phải hệ thống thi có xác thực máy chủ.
+
+## Thành tích và lưu tiến độ
+
+- Prefix Explorer: hoàn thành cả 3 bài Prefix Sum.
+- Search Party: hoàn thành bài Binary Search đầu tiên.
+- DFS Beginner / BFS Beginner / Shortest Path Beginner: hoàn thành bài đầu tiên của nhóm tương ứng.
+- Deep Explorer / Level Explorer / Path Finder: hoàn thành 5 bài của nhóm tương ứng.
+- DFS Master / BFS Master / Dijkstra Master: hoàn thành tất cả bài của nhóm tương ứng.
+
+Mỗi nhóm đồ thị hiện có 5 bài nên mốc 5 bài và mốc hoàn thành cả nhóm sẽ mở cùng lúc. Cơ chế đánh giá tập trung có thể mở rộng theo danh mục bài tập về sau.
+
+Tiến độ dùng tiếp khóa `algoquest:v1`: completed, xp, bytes, owned, attempts và achievements. Dữ liệu cũ, số dư và collectible được đọc tương thích; Prefix Explorer cũ được nhận lại từ ngày hoàn thành. Một lần ghi lưu đồng thời bài nộp và phần thưởng; Web Locks tuần tự hóa thay đổi giữa các tab khi trình duyệt hỗ trợ.
+
+Level = 1 + floor(XP / 100). Ngày mở thành tích lấy từ ngày hoàn thành bài đạt ngưỡng, không lấy ngày tải lại giao diện. Reset progress có xác nhận trước khi xóa tiến độ tại thiết bị; Reset trong Simulator chỉ đưa mô phỏng về đầu.
+
+## Các tệp chính
+
+- `src/algorithms.js`, `src/navigation.js`: danh mục thuật toán và URL.
+- `src/Dashboard.jsx`, `src/AlgorithmVisual.jsx`: thư viện thẻ và hình minh họa SVG.
+- `src/Simulator.jsx`, `src/BinarySearchSimulator.jsx`, `src/binary-search.js`: chọn đúng mô phỏng và Binary Search.
+- `src/graph/GraphSimulator.jsx`: mô phỏng đồ thị và bản nháp theo thuật toán.
+- `src/Challenges.jsx`: danh mục bài, cửa sổ giải bài, thành tích và Rewards.
+- `src/learning/quests.js`, `src/learning/achievements.js`: đề/test mới và điều kiện mở thành tích.
+- `src/model.js`, `src/judge/`: tiến độ cục bộ và bộ chấm C++.
+- `src/main.jsx`, `src/experience.css`: khung ứng dụng, điều hướng và giao diện responsive.
+- `tests/learning.test.mjs`: tính đúng của đề mới, Binary Search, URL, tương thích dữ liệu và chống thưởng lặp.
+
+## Build và phát hành
+
+`npm run build` tạo ứng dụng tĩnh tại `dist/` với đường dẫn tài nguyên tương đối cho GitHub Pages. Workflow `.github/workflows/deploy-pages.yml` build và deploy khi push lên `main`; repo dùng Pages source **GitHub Actions**.
+
+Build cũng tạo `dist/AlgoQuest.html`, nhúng giao diện và bộ công cụ C++ để mở bằng Chrome/Edge từ đĩa. Dữ liệu trình duyệt phụ thuộc origin/đường dẫn tệp; bản trên localhost, GitHub Pages và tệp HTML có kho tiến độ riêng.
+
+## Kiểm tra đợt giao diện
+
+`npm test`: 24 bài kiểm tra đạt, gồm 18 bài cũ và 6 bài cho luồng học mới. Kiểm tra mới đối chiếu đáp án bằng duyệt độc lập/Floyd–Warshall, Binary Search ở biên và khi không có mục tiêu, route cũ/mới, dữ liệu tiến độ cũ, thành tích và nộp lặp.
+
+Trên trình duyệt đã chạy lời giải C++ thực tế cho DFS traversal, BFS grid và Dijkstra all-distances: 12/12 test đạt. Nộp lại DFS giữ nguyên XP; tải lại trang giữ kết quả và thành tích. Đã xem giao diện desktop 1280px, tablet 768px và mobile 390px; các trang được kiểm tra không tràn chiều ngang. Không ghi nhận lỗi JavaScript trong lượt kiểm tra này.
+
+Các kiểm tra bổ sung sau cùng được ghi trong [báo cáo giao diện](docs/UI-REDESIGN.md).

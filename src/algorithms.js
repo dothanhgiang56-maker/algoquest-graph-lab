@@ -1,0 +1,96 @@
+export const algorithms = [
+  {
+    id: "binary-search",
+    name: "Binary Search",
+    shortName: "Binary Search",
+    category: "Searching",
+    difficulty: "Easy",
+    color: "violet",
+    icon: "search",
+    description: "Find your target by cutting a sorted search space in half.",
+    explanation:
+      "Compare the middle value with the target. Keep the half that can still contain it, then repeat until you find a match or the interval is empty.",
+    time: "O(log n)",
+    space: "O(1)",
+    prerequisite: "A sorted array",
+    number: "01",
+  },
+  {
+    id: "dfs",
+    name: "Depth-First Search",
+    shortName: "DFS",
+    category: "Graphs",
+    difficulty: "Easy",
+    color: "cyan",
+    icon: "branch",
+    graphName: "DFS",
+    description: "Follow a branch to its end, then work your way back.",
+    explanation:
+      "A stack keeps track of the next vertices to explore. Visit a vertex once, follow its neighbors deeply, and backtrack when a branch runs out.",
+    time: "O(V + E)",
+    space: "O(V)",
+    prerequisite: "Vertices and edges",
+    number: "02",
+  },
+  {
+    id: "bfs",
+    name: "Breadth-First Search",
+    shortName: "BFS",
+    category: "Graphs",
+    difficulty: "Easy",
+    color: "blue",
+    icon: "network",
+    graphName: "BFS",
+    description: "Explore a graph one layer at a time with a queue.",
+    explanation:
+      "A queue visits vertices in discovery order. All vertices one edge away are explored before vertices two edges away, giving shortest paths by edge count.",
+    time: "O(V + E)",
+    space: "O(V)",
+    prerequisite: "Vertices and edges",
+    number: "03",
+  },
+  {
+    id: "dijkstra",
+    name: "Dijkstra",
+    shortName: "Dijkstra",
+    category: "Graphs",
+    difficulty: "Medium",
+    color: "gold",
+    icon: "route",
+    graphName: "Dijkstra",
+    description: "Find the lowest-cost route through a weighted graph.",
+    explanation:
+      "Select the unsettled vertex with the smallest known distance. Relax its outgoing edges and repeat. This simulator's editable template scans the unsettled set.",
+    time: "O(V² + E)",
+    space: "O(V)",
+    prerequisite: "Nonnegative edge weights",
+    number: "04",
+  },
+  {
+    id: "prefix-sum",
+    name: "Prefix Sum",
+    shortName: "Prefix Sum",
+    category: "Arrays",
+    difficulty: "Easy",
+    color: "rose",
+    icon: "layers",
+    description:
+      "Build a running total. Answer range queries in a single step.",
+    explanation:
+      "Store the sum through each array position. Subtract the prefix before the start of a range from the prefix at its end to answer each query in O(1) time.",
+    time: "O(n) build · O(1) query",
+    space: "O(n)",
+    prerequisite: "Arrays and loops",
+    number: "05",
+  },
+];
+
+export const algorithmById = Object.fromEntries(
+  algorithms.map((a) => [a.id, a]),
+);
+export const algorithmCategories = [
+  "All algorithms",
+  "Searching",
+  "Graphs",
+  "Arrays",
+];

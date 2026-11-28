@@ -7,35 +7,39 @@ import {
   Gift,
   RotateCcw,
   ChevronRight,
-  PanelLeft,
   Coins,
   Check,
   X,
   Award,
-  Menu,
+  MoreHorizontal,
+  Zap,
+  HardDrive,
 } from "lucide-react";
-import { Dashboard } from "./Dashboard";
-import Simulator from "./Simulator";
-import { CodeEditor, readLab, saveLab } from "./CodeLab";
-import { QuestPage, QuestDetail, RewardPage } from "./Challenges";
-import { PixelAvatar } from "./Art";
-import { readProgress, changeProgress, KEY, snapshots } from "./model";
+import { Dashboard, Bar } from "./Dashboard.jsx";
+import Simulator from "./Simulator.jsx";
+import { CodeEditor, readLab, saveLab } from "./CodeLab.jsx";
+import {
+  QuestPage,
+  QuestDetail,
+  RewardPage,
+  AchievementPage,
+} from "./Challenges.jsx";
+import { readProgress, changeProgress, KEY, snapshots } from "./model.js";
+import { algorithmById } from "./algorithms.js";
+import { achievements } from "./learning/achievements.js";
+import { parseRoute, pageHref } from "./navigation.js";
 import "./style.css";
+import "./experience.css";
 
 const brandIcon = document.querySelector('link[rel="icon"]').href;
 const pages = {
   Dashboard: LayoutDashboard,
   Simulator: SquareTerminal,
   Quests: Route,
+  Achievements: Award,
   Rewards: Gift,
 };
-function currentPage() {
-  return (
-    Object.keys(pages).find(
-      (name) => name.toLowerCase() === location.hash.substring(1),
-    ) || "Dashboard"
-  );
-}
+
 function Dialog({ children, close, kind }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -72,16 +76,23 @@ function Dialog({ children, close, kind }) {
     </dialog>
   );
 }
+
 function App() {
-  const [page, setPage] = useState(currentPage),
-    [state, setState] = useState(readProgress);
+  const [route, setRoute] = useState(() => parseRoute(location.hash));
+  const [state, setState] = useState(readProgress);
   const [step, setStep] = useState(0),
-    [playing, setPlaying] = useState(false);
+    [playing, setPlaying] = useState(false),
+    [speed, setSpeed] = useState(850);
   const [dialog, setDialog] = useState(null),
     [toast, setToast] = useState("");
-  const [today, setToday] = useState(() => new Date().toDateString());
   const [mobileMenu, setMobileMenu] = useState(false);
   const [lab, setLab] = useState(readLab);
+  const lastAlgorithm = useRef(
+    route.page === "Simulator" ? route.algorithm : "prefix-sum",
+  );
+  const page = route.page;
+  const selectedAlgorithm =
+    page === "Simulator" ? route.algorithm : lastAlgorithm.current;
   const activeProgram = lab.active ? lab.program : null;
   const traceLength = activeProgram?.frames.length ?? snapshots.length;
   function switchProgram(nextLab) {
@@ -91,27 +102,36 @@ function App() {
     saveLab(nextLab);
     setDialog(null);
   }
-  function go(name) {
-    setPage(name);
+  function go(name, algorithm) {
+    const hash = pageHref(
+      name,
+      algorithm || (name === "Simulator" ? lastAlgorithm.current : "all"),
+    );
     setDialog(null);
     setPlaying(false);
     setMobileMenu(false);
-    if (location.hash !== "#" + name.toLowerCase())
-      location.hash = name.toLowerCase();
+    if (location.hash !== hash) location.hash = hash;
+    else setRoute(parseRoute(hash));
     window.scrollTo(0, 0);
+  }
+  function selectAlgorithm(id) {
+    switchProgram({ ...lab, active: false });
+    go("Simulator", id);
   }
   useEffect(() => {
     function navigate() {
-      setPage(currentPage());
+      setRoute(parseRoute(location.hash));
       setPlaying(false);
+      setStep(0);
       setDialog(null);
       setMobileMenu(false);
       window.scrollTo(0, 0);
     }
     function sync(e) {
-      if (e.key === KEY || e.key === null) setState(readProgress());
-      if ((e.key === KEY || e.key === null) && e.newValue === null)
-        setDialog(null);
+      if (e.key === KEY || e.key === null) {
+        setState(readProgress());
+        if (e.newValue === null) setDialog(null);
+      }
     }
     window.addEventListener("hashchange", navigate);
     window.addEventListener("storage", sync);
@@ -121,29 +141,26 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    const now = new Date(),
-      midnight = new Date(now);
-    midnight.setHours(24, 0, 0, 25);
-    const refresh = () => setToday(new Date().toDateString());
-    const timer = setTimeout(refresh, midnight - now);
-    window.addEventListener("focus", refresh);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [today]);
+    if (page === "Simulator") lastAlgorithm.current = route.algorithm;
+    const name =
+      page === "Simulator"
+        ? algorithmById[route.algorithm].shortName + " · Simulator"
+        : page;
+    document.title = name + " | AlgoQuest";
+  }, [page, route.algorithm]);
   useEffect(() => {
-    if (!playing || page !== "Simulator") return;
+    if (!playing || page !== "Simulator" || route.algorithm !== "prefix-sum")
+      return;
     const timer = setTimeout(() => {
       const next = Math.min(step + 1, traceLength - 1);
       setStep(next);
       if (next === traceLength - 1) setPlaying(false);
-    }, 850);
+    }, speed);
     return () => clearTimeout(timer);
-  }, [playing, page, step, traceLength]);
+  }, [playing, page, route.algorithm, step, traceLength, speed]);
   useEffect(() => {
     if (toast) {
-      const timer = setTimeout(() => setToast(""), 3800);
+      const timer = setTimeout(() => setToast(""), 5000);
       return () => clearTimeout(timer);
     }
   }, [toast]);
@@ -152,18 +169,22 @@ function App() {
       const result = await changeProgress(action, target?.id, attempt);
       setState(result.state);
       if (!result.changed) return;
-      if (action === "submit") {
-        if (!result.awarded) return;
-        setToday(new Date().toDateString());
-        if (result.unlocked) setDialog({ type: "achievement" });
+      if (action === "submit" && result.awarded) {
+        const unlocked = result.unlocked?.length
+          ? " · Unlocked: " +
+            result.unlocked
+              .map((id) => achievements.find((a) => a.id === id).name)
+              .join(", ")
+          : "";
         setToast(
-          `${target.title} complete · +${target.xp} XP · +${target.bytes} BYTE`,
+          `${target.title} complete · +${target.xp} XP · +${target.bytes} BYTE${unlocked}`,
         );
-      } else if (action === "redeem") setToast(target.title + " redeemed");
-      else {
+      } else if (action === "redeem")
+        setToast(target.title + " added to your collection");
+      else if (action === "reset") {
         switchProgram({ program: null, active: false });
         go("Dashboard");
-        setToast("Demo reset");
+        setToast("Progress on this device has been reset");
       }
     } catch {
       setToast(
@@ -177,6 +198,7 @@ function App() {
     setMobileMenu(false);
     setDialog({ type: "reset" });
   };
+  const level = 1 + Math.floor(state.xp / 100);
   return (
     <div className="app-shell">
       <a
@@ -190,50 +212,67 @@ function App() {
         Skip to content
       </a>
       <aside className="sidebar">
-        <div className="brand">
+        <a className="brand" href="#dashboard" aria-label="AlgoQuest home">
           <img src={brandIcon} alt="" />
           <span>
             Algo<span>Quest</span>
+            <small>LEARN. TRACE. SOLVE.</small>
           </span>
-        </div>
+        </a>
+        <span className="nav-caption">WORKSPACE</span>
         <nav aria-label="Main navigation">
           {Object.entries(pages).map(([name, Icon]) => (
-            <button
+            <a
               className={"nav-item " + (page === name ? "selected" : "")}
               key={name}
               aria-current={page === name ? "page" : undefined}
-              onClick={() => go(name)}
+              href={pageHref(
+                name,
+                name === "Simulator" ? selectedAlgorithm : undefined,
+              )}
             >
               <Icon size={19} />
               <span>{name}</span>
-            </button>
+              {page === name && <i className="nav-active-dot" />}
+            </a>
           ))}
         </nav>
+        <div className="sidebar-learning">
+          <span className="eyebrow">YOUR LEARNING JOURNEY</span>
+          <div>
+            <strong>Level {level}</strong>
+            <span>{state.xp} XP</span>
+          </div>
+          <Bar value={state.xp % 100} label="Progress to next level" />
+          <p>{100 - (state.xp % 100)} XP to the next level</p>
+        </div>
         <div className="sidebar-bottom">
           <div className="local-state">
-            <span className="online-dot" />
-            Local workspace
+            <HardDrive size={14} />
+            Saved on this device
           </div>
           <button onClick={openReset}>
-            <RotateCcw size={16} />
-            Reset Demo
+            <RotateCcw size={14} />
+            Reset progress
           </button>
         </div>
       </aside>
       <div className="workspace">
         <header className="topbar">
           <div className="crumb">
-            <PanelLeft size={16} />
-            <i />
             <span>Workspace</span>
             <ChevronRight size={13} />
             <b>{page}</b>
           </div>
-          <span className="mobile-brand">
+          <a className="mobile-brand" href="#dashboard">
             <img src={brandIcon} alt="" />
             AlgoQuest
-          </span>
-          <div className="profile">
+          </a>
+          <div className="header-progress">
+            <span className="header-xp">
+              <Zap size={14} />
+              {state.xp} XP
+            </span>
             <span
               className="header-balance"
               aria-label={state.bytes + " BYTE balance"}
@@ -241,23 +280,19 @@ function App() {
               <Coins size={15} />
               {state.bytes} BYTE
             </span>
-            <i />
-            <span className="avatar-frame">
-              <PixelAvatar small />
-            </span>
             <button
               className="mobile-menu"
-              aria-label="Workspace menu"
+              aria-label="Workspace options"
               aria-expanded={mobileMenu}
               onClick={() => setMobileMenu(!mobileMenu)}
             >
-              <Menu size={19} />
+              <MoreHorizontal size={21} />
             </button>
           </div>
           {mobileMenu && (
             <button className="mobile-reset secondary" onClick={openReset}>
               <RotateCcw size={15} />
-              Reset Demo
+              Reset progress
             </button>
           )}
         </header>
@@ -269,17 +304,15 @@ function App() {
           {page === "Dashboard" && (
             <Dashboard
               state={state}
-              go={(name) => {
-                if (name === "Simulator" && lab.active)
-                  switchProgram({ ...lab, active: false });
-                go(name);
-              }}
+              go={go}
+              selectAlgorithm={selectAlgorithm}
               openQuest={openQuest}
-              today={today}
             />
           )}
           {page === "Simulator" && (
             <Simulator
+              algorithm={route.algorithm}
+              selectAlgorithm={selectAlgorithm}
               program={activeProgram}
               editCode={() => {
                 setPlaying(false);
@@ -293,12 +326,20 @@ function App() {
                 setStep(n);
               }}
               toggle={() => setPlaying((p) => !p)}
-              go={go}
+              speed={speed}
+              setSpeed={setSpeed}
+              go={(name) => go(name, "prefix-sum")}
             />
           )}
           {page === "Quests" && (
-            <QuestPage state={state} openQuest={openQuest} />
+            <QuestPage
+              state={state}
+              openQuest={openQuest}
+              algorithm={route.algorithm}
+              selectAlgorithm={(id) => go("Quests", id)}
+            />
           )}
+          {page === "Achievements" && <AchievementPage state={state} />}
           {page === "Rewards" && (
             <RewardPage
               state={state}
@@ -309,7 +350,7 @@ function App() {
       </div>
       {dialog && (
         <Dialog
-          key={dialog.type}
+          key={dialog.type + (dialog.q?.id || "")}
           close={() => setDialog(null)}
           kind={dialog.type}
         >
@@ -327,30 +368,13 @@ function App() {
               submit={(attempt) => apply("submit", dialog.q, attempt)}
             />
           )}
-          {dialog.type === "achievement" && (
-            <>
-              <div className="unlock-icon">
-                <Award size={47} />
-              </div>
-              <h2 id="dialog-title">Prefix Explorer unlocked</h2>
-              <p>You completed all three Prefix Sum challenges.</p>
-              <div className="dialog-buttons">
-                <button className="primary" onClick={() => go("Rewards")}>
-                  View Achievement
-                </button>
-                <button className="secondary" onClick={() => setDialog(null)}>
-                  Close
-                </button>
-              </div>
-            </>
-          )}
           {dialog.type === "reset" && (
             <>
               <RotateCcw size={28} />
-              <h2 id="dialog-title">Reset Demo?</h2>
+              <h2 id="dialog-title">Reset progress on this device?</h2>
               <p>
-                This clears your AlgoQuest progress, BYTE, collectibles, and
-                achievement on this device.
+                This clears your completed quests, XP, BYTE, collectibles and
+                achievements in this browser. This cannot be undone.
               </p>
               <div className="dialog-buttons">
                 <button
@@ -358,10 +382,10 @@ function App() {
                   autoFocus
                   onClick={() => setDialog(null)}
                 >
-                  Cancel
+                  Keep learning
                 </button>
                 <button className="primary" onClick={() => apply("reset")}>
-                  Reset Demo
+                  Reset progress
                 </button>
               </div>
             </>

@@ -1,5 +1,9 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import GraphSimulator from "./graph/GraphSimulator";
+import BinarySearchSimulator from "./BinarySearchSimulator.jsx";
+import { algorithms, algorithmById } from "./algorithms.js";
+import { AlgorithmIcon } from "./AlgorithmVisual.jsx";
+import { pageHref } from "./navigation.js";
 import {
   Braces,
   Code2,
@@ -13,20 +17,84 @@ import {
   ScanLine,
   Check,
   Flag,
+  ArrowLeft,
+  ArrowRight,
 } from "lucide-react";
 import { snapshots, DATA, code } from "./model";
 import { Bar } from "./Dashboard";
 import { CustomMemory, ProgramOutput } from "./CodeLab";
 
 export default function Simulator(props) {
-  const [mode, setMode] = useState("algorithm");
-  return <>
-    <div className="simulator-mode-switch" role="tablist" aria-label="Simulator mode">
-      <button role="tab" aria-selected={mode === "algorithm"} onClick={() => setMode("algorithm")}>Algorithm</button>
-      <button role="tab" aria-selected={mode === "graph"} onClick={() => { props.move(props.step); setMode("graph"); }}>Graph Lab</button>
-    </div>
-    {mode === "graph" ? <><div className="page-heading"><h1>Simulator</h1><p>Explore graph algorithms through your own code.</p></div><GraphSimulator /></> : <AlgorithmSimulator {...props} />}
-  </>;
+  const algorithm =
+    algorithmById[props.algorithm] || algorithmById["prefix-sum"];
+  return (
+    <>
+      <a className="back-link" href="#dashboard">
+        <ArrowLeft size={15} />
+        All algorithms
+      </a>
+      <div className={"simulator-heading tone-" + algorithm.color}>
+        <div className="simulator-title">
+          <span className="algorithm-icon">
+            <AlgorithmIcon algorithm={algorithm} size={24} />
+          </span>
+          <div>
+            <span className="eyebrow">{algorithm.category} / SIMULATOR</span>
+            <h1>{algorithm.name}</h1>
+          </div>
+        </div>
+        <label className="algorithm-picker">
+          Switch algorithm
+          <select
+            value={algorithm.id}
+            onChange={(e) => props.selectAlgorithm(e.target.value)}
+          >
+            {algorithms.map((a) => (
+              <option value={a.id} key={a.id}>
+                {a.shortName}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <section className="algorithm-context">
+        <p>{algorithm.explanation}</p>
+        <div>
+          <span>
+            <b>Time</b>
+            <code>{algorithm.time}</code>
+          </span>
+          <span>
+            <b>Space</b>
+            <code>{algorithm.space}</code>
+          </span>
+          <span>
+            <b>Before you start</b>
+            {algorithm.prerequisite}
+          </span>
+        </div>
+      </section>
+      {algorithm.graphName ? (
+        <GraphSimulator
+          key={algorithm.id}
+          initialAlgorithm={algorithm.graphName}
+        />
+      ) : algorithm.id === "binary-search" ? (
+        <BinarySearchSimulator />
+      ) : (
+        <AlgorithmSimulator {...props} />
+      )}
+      <div className="simulator-next panel">
+        <div>
+          <h2>Ready to put it into practice?</h2>
+          <p>Test your understanding with a {algorithm.shortName} quest.</p>
+        </div>
+        <a className="secondary" href={pageHref("Quests", algorithm.id)}>
+          Explore quests <ArrowRight size={15} />
+        </a>
+      </div>
+    </>
+  );
 }
 
 function AlgorithmSimulator({
@@ -38,10 +106,12 @@ function AlgorithmSimulator({
   program,
   editCode,
   showCourse,
+  speed,
+  setSpeed,
 }) {
   const frames = program?.frames ?? snapshots;
-  const snap = frames[step],
-    final = step === frames.length - 1;
+  const snap = frames[Math.min(step, frames.length - 1)],
+    final = step >= frames.length - 1;
   const { i, pre, sum, currentValue, activeLine, explanation } = snap;
   const lines = program?.lines ?? code;
   const variables = program
@@ -66,7 +136,9 @@ function AlgorithmSimulator({
     <>
       <div className="page-heading sim-heading">
         <div>
-          <h1>Simulator</h1>
+          <h2>
+            {program ? "Custom C++ workspace" : "Build the running total"}
+          </h2>
           <p>
             {program
               ? "Trace your C++ program one operation at a time."
@@ -169,6 +241,17 @@ function AlgorithmSimulator({
               <RotateCcw size={14} />
               Reset
             </button>
+            <label className="speed-control">
+              Speed
+              <select
+                value={speed}
+                onChange={(e) => setSpeed(Number(e.target.value))}
+              >
+                <option value="1500">Slow</option>
+                <option value="850">Normal</option>
+                <option value="250">Fast</option>
+              </select>
+            </label>
           </div>
         </section>
         <div className="sim-side">

@@ -7,13 +7,14 @@ import GraphCodeEditor from './CodeEditor.jsx';
 import './graph.css';
 
 const saveKey = 'algoquest:graph-workspace:v1';
-function restore() {
+function restore(algorithm) {
   try {
-    const data=JSON.parse(sessionStorage.getItem(saveKey));
+    const data=JSON.parse(sessionStorage.getItem(saveKey+':'+algorithm) || sessionStorage.getItem(saveKey));
     validateGraph(data.graph,data.start,data.end);
     if(!Object.hasOwn(templates,data.algorithm)||typeof data.source!=='string'||data.source.length>16000)throw new Error();
+    if(data.algorithm!==algorithm)throw new Error();
     return data;
-  } catch {return {graph:sampleGraph(),start:'A',end:'F',algorithm:'Dijkstra',source:templates.Dijkstra};}
+  } catch {return {graph:{...sampleGraph(),weighted:algorithm==='Dijkstra'},start:'A',end:'F',algorithm,source:templates[algorithm]};}
 }
 const emptyFrame={visited:[],frontier:[],frontierKind:'Frontier',distances:{},previous:{},path:[],pathEdges:[],variables:{},pathStatus:'Not computed',line:0,explanation:'Choose a template or write code, then Run or Step Forward.'};
 function display(value) {
@@ -24,10 +25,11 @@ function display(value) {
   return String(value);
 }
 
-export default function GraphSimulator() {
-  const [initial]=useState(restore);
+export default function GraphSimulator({initialAlgorithm='Dijkstra'}) {
+  const [initial]=useState(()=>restore(initialAlgorithm));
   const [graph,setGraph]=useState(initial.graph),[start,setStart]=useState(initial.start),[end,setEnd]=useState(initial.end);
-  const [algorithm,setAlgorithm]=useState(initial.algorithm),[source,setSource]=useState(initial.source);
+  const algorithm=initialAlgorithm;
+  const [source,setSource]=useState(initial.source);
   const [frames,setFrames]=useState([]),[step,setStep]=useState(0),[playing,setPlaying]=useState(false),[busy,setBusy]=useState(false);
   const [speed,setSpeed]=useState(350),[error,setError]=useState(''),[tool,setTool]=useState('select'),[selected,setSelected]=useState(null);
   const [view,setView]=useState({x:0,y:0,scale:1}),[sample,setSample]=useState('weighted');
@@ -38,7 +40,7 @@ export default function GraphSimulator() {
   function invalidate() {cancel();setBusy(false);setPlaying(false);setFrames([]);setStep(0);setError('');}
   useEffect(()=>()=>cancel(),[]);
   useEffect(()=>{
-    try{sessionStorage.setItem(saveKey,JSON.stringify({graph,start,end,algorithm,source}));}catch{}
+    try{sessionStorage.setItem(saveKey+':'+algorithm,JSON.stringify({graph,start,end,algorithm,source}));}catch{}
   },[graph,start,end,algorithm,source]);
   useEffect(()=>{
     if(!playing||busy||!frames.length)return;
@@ -114,9 +116,7 @@ export default function GraphSimulator() {
   function zoom(factor) {setView(v=>{const scale=Math.max(.45,Math.min(2.4,v.scale*factor)),r=scale/v.scale;return {scale,x:360-(360-v.x)*r,y:230-(230-v.y)*r};});}
   const custom=source!==templates[algorithm];
   return <div className="graph-workspace">
-    <div className="graph-heading"><div><span className="graph-eyebrow"><Network size={14}/> GRAPH LAB</span><h2>See your code find its way.</h2><p>Build a graph. Follow every operation. Explore BFS, DFS and shortest paths.</p></div><span className="graph-local">Local execution · No network access</span></div>
     <section className="panel graph-setup" aria-label="Graph setup">
-      <label>Code template<select aria-label="Graph algorithm" value={algorithm} onChange={e=>{invalidate();setAlgorithm(e.target.value);setSource(templates[e.target.value]);}}>{Object.keys(templates).map(a=><option key={a}>{a}</option>)}</select></label>
       <label>Start<select aria-label="Start node" value={start} onChange={e=>{invalidate();setStart(e.target.value);}}>{graph.nodes.map(n=><option key={n.id}>{n.id}</option>)}</select></label>
       <label>End<select aria-label="End node" value={end} onChange={e=>{invalidate();setEnd(e.target.value);}}>{graph.nodes.map(n=><option key={n.id}>{n.id}</option>)}</select></label>
       <label>Edges<select aria-label="Graph direction" value={String(graph.directed)} onChange={e=>changeDirection(e.target.value==='true')}><option value="false">Undirected</option><option value="true">Directed</option></select></label>

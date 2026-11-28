@@ -1,5 +1,7 @@
+import { learningSuites } from "../learning/quests.js";
 // All cases are public. Increment the suite version when its contract or cases change.
 export const suites = {
+  ...learningSuites,
   range: {
     version: 1,
     format:

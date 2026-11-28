@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { suites, compareOutput, accepted } from "../src/judge/suites.js";
 
-test("all published expected outputs agree with direct enumeration", () => {
-  for (const [id, suite] of Object.entries(suites)) {
+test("published Prefix Sum outputs agree with direct enumeration", () => {
+  for (const id of ["range", "queries", "subarray"]) {
+    const suite = suites[id];
     for (const [name, input, expected] of suite.cases) {
       const tokens = input.trim().split(/\s+/).map(Number);
       const n = tokens.shift();

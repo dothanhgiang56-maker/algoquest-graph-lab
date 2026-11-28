@@ -1,4 +1,6 @@
-import { accepted } from "./judge/suites.js";
+import { accepted, suites } from "./judge/suites.js";
+import { learningQuests } from "./learning/quests.js";
+import { evaluateAchievements } from "./learning/achievements.js";
 export const DATA = [2, 4, 1, 5, 3];
 export const KEY = "algoquest:v1";
 export const challenges = [
@@ -9,9 +11,9 @@ export const challenges = [
     xp: 50,
     bytes: 100,
     description: "Find the sum of a single range using a prefix array.",
-    task: "Use the prefix array to find the sum from index 2 through index 4, inclusive.",
+    task: "Read an array and an inclusive range [l, r]. Use a prefix array to calculate the sum of every element in that range.",
     examples: ["[2..4] → 9"],
-    hint: "Subtract the sum before the range from the total through index 4.",
+    hint: "Subtract the prefix before l from the prefix at r. If l is zero, use pre[r] directly.",
   },
   {
     id: "queries",
@@ -20,7 +22,7 @@ export const challenges = [
     xp: 75,
     bytes: 150,
     description: "Answer three range queries with one prefix array.",
-    task: "Build the prefix array once. Use it to answer each of the three inclusive range queries.",
+    task: "Build a prefix array once. Use it to answer all q inclusive range queries for the input array, in their original order.",
     examples: ["[0..2] → 7", "[1..3] → 10", "[3..4] → 8"],
     hint: "For a range that begins at index 0, use pre[r] directly.",
   },
@@ -31,11 +33,27 @@ export const challenges = [
     xp: 125,
     bytes: 200,
     description: "Count the contiguous subarrays with a target sum.",
-    task: "Count all contiguous subarrays whose elements add up to 6.",
+    task: "Read an array and a target k. Count all nonempty contiguous subarrays whose elements add up to k.",
     examples: ["[0..1] → 2 + 4 = 6", "[2..3] → 1 + 5 = 6", "Count → 2"],
-    hint: "Start a frequency table with one empty prefix of sum 0. For each running sum s, count earlier prefixes equal to s − 6.",
+    hint: "Start a frequency table with one empty prefix of sum 0. For each running sum s, count earlier prefixes equal to s − k.",
   },
-];
+]
+  .map((q) => ({
+    ...q,
+    algorithm: "prefix-sum",
+    inputFormat: suites[q.id].format,
+    outputFormat:
+      q.id === "queries"
+        ? "Print one integer sum per query."
+        : "Print a single integer answer.",
+    constraints:
+      "1 ≤ n ≤ 1000; −1,000,000,000 ≤ A[i], target ≤ 1,000,000,000. Use 64-bit integers. Query indices are valid and 0-based; l ≤ r. For Multiple Range Queries: 1 ≤ q ≤ 1000.",
+    sampleInput: suites[q.id].cases[0][1],
+    sampleOutput: suites[q.id].cases[0][2],
+    behavior:
+      "Your C++ solution must pass every test, including negative values, boundary cases and large totals.",
+  }))
+  .concat(learningQuests);
 export const items = [
   { id: "avatar", title: "Pixel Avatar", price: 100 },
   { id: "theme", title: "Neon Code Theme", price: 150 },
@@ -93,6 +111,7 @@ export const emptyState = () => ({
   completed: {},
   owned: [],
   achievement: null,
+  achievements: {},
 });
 
 export function readProgress() {
@@ -117,13 +136,20 @@ export function readProgress() {
       s.bytes < 0 ||
       s.bytes !==
         done.reduce((n, q) => n + q.bytes, 0) -
-          owned.reduce((n, item) => n + item.price, 0) ||
-      (done.length === 3
-        ? !/^SIM-[A-Za-z0-9-]+$/.test(s.achievement?.transaction)
-        : s.achievement !== null)
+          owned.reduce((n, item) => n + item.price, 0)
     )
       return emptyState();
-    return s;
+    const achievements = evaluateAchievements(s.completed, challenges);
+    return {
+      ...s,
+      achievements,
+      achievement: achievements["prefix-explorer"]
+        ? s.achievement || {
+            title: "Prefix Explorer",
+            unlockedAt: achievements["prefix-explorer"],
+          }
+        : null,
+    };
   } catch {
     return emptyState();
   }
@@ -155,20 +181,25 @@ export async function changeProgress(action, id, attempt) {
           ...previous.completed,
           [id]: new Date().toISOString(),
         };
-        unlocked = Object.keys(completed).length === challenges.length;
-        const achievement = unlocked
-          ? {
-              title: "Prefix Explorer",
-              transaction:
-                "SIM-" + crypto.randomUUID().slice(0, 13).toUpperCase(),
-            }
-          : previous.achievement;
+        const achievements = evaluateAchievements(completed, challenges);
+        unlocked = Object.keys(achievements).filter(
+          (id) => !previous.achievements[id],
+        );
+        const achievement =
+          previous.achievement ||
+          (achievements["prefix-explorer"]
+            ? {
+                title: "Prefix Explorer",
+                unlockedAt: achievements["prefix-explorer"],
+              }
+            : null);
         state = {
           ...state,
           completed,
           xp: previous.xp + q.xp,
           bytes: previous.bytes + q.bytes,
           achievement,
+          achievements,
         };
       }
     } else if (action === "redeem" && !previous.owned.includes(id)) {

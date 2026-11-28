@@ -14,7 +14,19 @@ export default function QuestJudge({ id, attempt, onResult }) {
     attempt.rows.length === suite.cases.length
       ? attempt
       : null;
-  const [source, setSource] = useState(attempt?.source ?? starter);
+  const draftKey = "algoquest:quest-source:" + id;
+  const [source, setSource] = useState(() => {
+    try {
+      return sessionStorage.getItem(draftKey) ?? attempt?.source ?? starter;
+    } catch {
+      return attempt?.source ?? starter;
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(draftKey, source);
+    } catch {}
+  }, [draftKey, source]);
   const [status, setStatus] = useState(""),
     [error, setError] = useState("");
   const running = useRef(null);
@@ -35,14 +47,16 @@ export default function QuestJudge({ id, attempt, onResult }) {
     } catch (e) {
       if (!controller.signal.aborted) setError(e.message);
     } finally {
-      running.current = null;
-      if (!controller.signal.aborted) setStatus("");
+      if (running.current === controller) {
+        running.current = null;
+        if (!controller.signal.aborted) setStatus("");
+      }
     }
   }
   const passed = report?.rows.filter((row) => !row.reason).length ?? 0;
   return (
     <section className="judge">
-      <h3>Solution judge</h3>
+      <h3>Your solution</h3>
       <p>{suite.format}</p>
       <p className="judge-limits">
         Pass all {suite.cases.length} tests · 2 s and 64 MiB per test
@@ -67,6 +81,18 @@ export default function QuestJudge({ id, attempt, onResult }) {
       <span className="judge-status" role="status">
         {status}
       </span>
+      {status && (
+        <button
+          className="subtle"
+          onClick={() => {
+            running.current?.abort();
+            running.current = null;
+            setStatus("");
+          }}
+        >
+          Cancel run
+        </button>
+      )}
       {error && <p role="alert">{error}</p>}
       {report && (
         <div className="judge-summary" aria-live="polite">

@@ -6,7 +6,7 @@
   "scripts": {
     "predev": "node scripts/prepare-compiler.mjs",
     "prebuild": "node scripts/prepare-compiler.mjs",
-    "test": "node --test tests/trace.test.mjs tests/judge.test.mjs tests/graph.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build --base=./ && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1"
