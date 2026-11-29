@@ -1,8 +1,8 @@
 name: Deploy AlgoQuest
 
 on:
-  push:
-    branches: [main]
+  # The account API requires PostgreSQL and a Node host. Keep the old Pages site
+  # untouched; publishing this legacy static target is now an explicit action.
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm test

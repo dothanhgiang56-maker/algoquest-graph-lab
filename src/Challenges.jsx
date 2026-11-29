@@ -15,7 +15,7 @@ import {
 import { challenges, items } from "./model.js";
 import { algorithms, algorithmById } from "./algorithms.js";
 import { AlgorithmIcon } from "./AlgorithmVisual.jsx";
-import { achievements } from "./learning/achievements.js";
+import { achievements, accountAchievements } from "./learning/achievements.js";
 import { Bar } from "./Dashboard.jsx";
 import { pageHref } from "./navigation.js";
 import { PixelAvatar } from "./Art.jsx";
@@ -132,7 +132,7 @@ export function QuestPage({
         {algorithm !== "all"
           ? " in " + algorithmById[algorithm].shortName
           : " to explore"}
-        <span>Progress saved on this device</span>
+        <span>{state.storage === "account" ? "Progress saved to your account" : "Guest progress · log in to save new submissions"}</span>
       </div>
       <div className="quest-catalog">
         {visible.map((q, i) => {
@@ -298,6 +298,7 @@ export function QuestDetail({ q, attempt, submit }) {
 }
 
 export function AchievementPage({ state }) {
+  const collection = state.storage === "account" ? accountAchievements : achievements;
   const [filter, setFilter] = useState("all");
   const unlocked = Object.keys(state.achievements).length;
   return (
@@ -317,15 +318,15 @@ export function AchievementPage({ state }) {
         <div>
           <h2>
             {unlocked}{" "}
-            <span>of {achievements.length} achievements unlocked</span>
+            <span>of {collection.length} achievements unlocked</span>
           </h2>
           <p>Complete every test in a quest to make progress.</p>
           <Bar
-            value={(unlocked / achievements.length) * 100}
+            value={(unlocked / collection.length) * 100}
             label="Achievements unlocked"
           />
         </div>
-        <span className="local-chip">Saved on this device</span>
+        <span className="local-chip">{state.storage === "account" ? "Saved to your account" : "Saved on this device"}</span>
       </section>
       <div className="filter-row" role="group" aria-label="Achievement filter">
         {[
@@ -344,16 +345,16 @@ export function AchievementPage({ state }) {
         ))}
       </div>
       <div className="achievement-grid">
-        {achievements
+        {collection
           .filter(
             (a) =>
               filter === "all" ||
               (filter === "unlocked") === !!state.achievements[a.id],
           )
           .map((a) => {
-            const algorithm = algorithmById[a.category];
-            const count = challenges.filter(
-              (q) => q.algorithm === a.category && state.completed[q.id],
+            const algorithm = algorithmById[a.category] || { color: "violet", shortName: "All algorithms", icon: "layers" };
+            const count = a.everyAlgorithm ? new Set(challenges.filter(q => state.completed[q.id]).map(q => q.algorithm)).size : challenges.filter(
+              (q) => (a.category === "all" || q.algorithm === a.category) && state.completed[q.id],
             ).length;
             const total = a.all
               ? challenges.filter((q) => q.algorithm === a.category).length

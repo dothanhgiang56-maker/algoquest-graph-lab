@@ -70,3 +70,24 @@ export function evaluateAchievements(completed, quests) {
     }),
   );
 }
+
+// Account milestones extend the original local collection without changing legacy saves.
+export const accountAchievements = [
+  ...achievements.map(a => a.id === "dijkstra-beginner" ? { ...a, name: "Dijkstra Beginner" } : a),
+  ...[[1, "First AC"], [10, "10 Problems Solved"], [50, "50 Problems Solved"], [100, "100 Problems Solved"]].map(([required, name]) => ({
+    id: "solved-" + required, name, description: `Solve ${required} different quest${required === 1 ? "" : "s"}.`, category: "all", icon: "award", required,
+  })),
+  { id: "algorithm-master", name: "Algorithm Master", description: "Solve at least one quest in every algorithm collection.", category: "all", icon: "award", required: 5, everyAlgorithm: true },
+];
+export function evaluateAccountAchievements(completed, quests) {
+  const result = evaluateAchievements(completed, quests);
+  const dates = quests.map(q => completed[q.id]).filter(Boolean).sort();
+  for (const a of accountAchievements.filter(a => a.category === "all")) {
+    const milestones = a.everyAlgorithm
+      ? [...new Set(quests.map(q => q.algorithm))].map(category => quests.filter(q => q.algorithm === category).map(q => completed[q.id]).filter(Boolean).sort()[0])
+      : dates;
+    if (a.everyAlgorithm ? milestones.length > 0 && milestones.every(Boolean) : dates.length >= a.required)
+      result[a.id] = a.everyAlgorithm ? milestones.sort().at(-1) : dates[a.required - 1];
+  }
+  return result;
+}

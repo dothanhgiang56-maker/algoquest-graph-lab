@@ -1,3 +1,5 @@
+> Báo cáo giai đoạn UX/UI trước đây. Trạng thái database/tài khoản hiện tại xem [ARCHITECTURE.md](ARCHITECTURE.md) và [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md).
+
 # UX/UI update — 28/11/2026
 
 Thực hiện trực tiếp trong dự án React/Vite hiện có. Theo yêu cầu mới nhất của người dùng, database, đăng nhập/đăng ký và hồ sơ tài khoản được hoãn. Không thêm dịch vụ hoặc thư viện chạy ứng dụng mới.

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { judge } from "./run";
+import { submitCode, waitSubmission } from "../account/api.js";
+import { useAccount } from "../account/AccountContext.jsx";
 import { suites } from "./suites";
 import "./judge.css";
 
@@ -7,6 +8,7 @@ const starter =
   "#include <iostream>\nusing namespace std;\n\nint main() {\n    // Read the input and print your answer.\n}\n";
 
 export default function QuestJudge({ id, attempt, onResult }) {
+  const account = useAccount();
   const suite = suites[id];
   const report =
     attempt?.version === suite.version &&
@@ -14,7 +16,7 @@ export default function QuestJudge({ id, attempt, onResult }) {
     attempt.rows.length === suite.cases.length
       ? attempt
       : null;
-  const draftKey = "algoquest:quest-source:" + id;
+  const draftKey = "algoquest:quest-source:" + (account.user?.id || "guest") + ":" + id;
   const [source, setSource] = useState(() => {
     try {
       return sessionStorage.getItem(draftKey) ?? attempt?.source ?? starter;
@@ -36,13 +38,23 @@ export default function QuestJudge({ id, attempt, onResult }) {
     },
     [],
   );
+  useEffect(() => {
+    if (!account.user || running.current || !attempt?.submissionId || !["Queued", "Running"].includes(attempt.status)) return;
+    const controller = new AbortController();
+    running.current = controller;
+    waitSubmission(attempt.submissionId, controller.signal, setStatus)
+      .then(result => { if (!controller.signal.aborted) return onResult(result); })
+      .catch(e => { if (!controller.signal.aborted) setError(e.message); })
+      .finally(() => { if (running.current === controller) { running.current = null; setStatus(""); } });
+    return () => controller.abort();
+  }, [attempt?.submissionId, account.user?.id]);
   async function submit() {
     if (running.current || !source.trim()) return;
     const controller = new AbortController();
     running.current = controller;
     setError("");
     try {
-      const result = await judge(id, source, controller.signal, setStatus);
+      const result = await submitCode("/submissions", { questId: id, source }, controller.signal, setStatus, account.refreshProgress);
       if (!controller.signal.aborted) await onResult(result);
     } catch (e) {
       if (!controller.signal.aborted) setError(e.message);
@@ -57,6 +69,7 @@ export default function QuestJudge({ id, attempt, onResult }) {
   return (
     <section className="judge">
       <h3>Your solution</h3>
+      {!account.user && <p className="account-notice"><a href="#login">Log in</a> to submit and save your progress. You can explore every simulator without an account.</p>}
       <p>{suite.format}</p>
       <p className="judge-limits">
         Pass all {suite.cases.length} tests · 2 s and 64 MiB per test
@@ -73,7 +86,7 @@ export default function QuestJudge({ id, attempt, onResult }) {
       />
       <button
         className="primary"
-        disabled={!!status || !source.trim()}
+        disabled={!!status || !source.trim() || !account.user}
         onClick={submit}
       >
         Submit solution
@@ -98,7 +111,7 @@ export default function QuestJudge({ id, attempt, onResult }) {
         <div className="judge-summary" aria-live="polite">
           <strong className={passed === suite.cases.length ? "pass" : "fail"}>
             Last submission ·{" "}
-            {passed === suite.cases.length ? "Accepted" : "Failed"}
+            {report.status || (passed === suite.cases.length ? "Accepted" : "Failed")}
           </strong>
           <p>
             {suite.cases.length} tests · {passed} passed ·{" "}

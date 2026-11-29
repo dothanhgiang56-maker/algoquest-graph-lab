@@ -1,2 +1,9 @@
 node_modules/
 .sites/
+.env
+.env.*
+!.env.example
+.local/
+.vercel/
+coverage/
+*.log

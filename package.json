@@ -4,26 +4,50 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "node scripts/prepare-compiler.mjs",
-    "prebuild": "node scripts/prepare-compiler.mjs",
     "test": "node --test tests/*.test.mjs",
-    "dev": "vite --host 127.0.0.1",
+    "dev": "node scripts/dev.mjs",
     "build": "vite build --base=./ && node scripts/offline.mjs",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "dev:ui": "vite --host 127.0.0.1",
+    "dev:api": "node --env-file=.env server/index.js",
+    "dev:judge": "node --env-file=.env server/judge/worker.js",
+    "setup:local": "node scripts/setup-local.mjs",
+    "db:start": "node --env-file=.env scripts/local-postgres.mjs",
+    "db:stop": "node --env-file=.env scripts/local-postgres.mjs stop",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env server/db/migrate.js",
+    "db:seed": "node --env-file-if-exists=.env server/db/seed.js",
+    "db:seed:demo": "node --env-file=.env server/db/seed.js --demo",
+    "build:web": "vite build",
+    "test:integration": "node --env-file=.env --test --test-concurrency=1 server/test/*.test.mjs"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",
     "@fontsource-variable/geist": "^5.3.0",
     "@live-codes/clang-wasm": "0.3.0",
+    "@vercel/functions": "^3.12.0",
     "acorn": "8.15.0",
+    "argon2": "^0.45.2",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.3.0",
     "lucide-react": "^0.468.0",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
     "autoprefixer": "^10.4.21",
+    "drizzle-kit": "^0.31.11",
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",
     "vite": "^6.3.5"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }

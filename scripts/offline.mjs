@@ -33,25 +33,5 @@ html = html
   .replace("./favicon.svg", "data:image/svg+xml;base64," + icon)
   .replace(script[0], () => '<script type="module">' + js + "</script>")
   .replace(stylesheet[0], () => "<style>" + css + "</style>");
-// Package the local compiler too, including the worker and compressed sysroot.
-const embedded = {};
-for (const name of [
-  "worker.js",
-  "runtime-manifest.v1.json",
-  "bin/memfs.wasm.gz",
-  "bin/clang.wasm.gz",
-  "bin/lld.wasm.gz",
-  "bin/sysroot.tar.gz",
-  "NOTICES.txt",
-]) {
-  embedded[name] = (await asset("compiler/" + name)).toString("base64");
-}
-html = html.replace(
-  "</body>",
-  () =>
-    '<script type="application/json" id="compiler-assets">' +
-    JSON.stringify(embedded) +
-    "</script></body>",
-);
-await writeFile(resolve(dist, "AlgoQuest.html"), html);
-console.log("Offline demo ready: dist/AlgoQuest.html");
+await writeFile(resolve(dist, "AlgoQuest.html"), html.replace(/[\t ]+\r?\n/g, "\n"));
+console.log("Offline visualizers ready (accounts and C++ judge require the local server): dist/AlgoQuest.html");
