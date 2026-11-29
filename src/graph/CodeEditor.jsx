@@ -1,29 +1,30 @@
 import React, { useMemo, useRef, useLayoutEffect } from 'react';
-
-const cppToken = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[ \t]*\w+|\b(?:alignas|alignof|auto|bool|break|case|char|class|concept|const|constexpr|consteval|continue|decltype|default|delete|do|double|else|enum|explicit|false|float|for|if|inline|int|long|namespace|new|nullptr|private|public|requires|return|short|signed|sizeof|static|struct|switch|template|this|true|typename|union|unsigned|using|void|while)\b|\b(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?)\b|[{}()[\]<>,.*+/%&|=^!~?:;-]/g;
+import { tokenizer } from 'acorn';
 
 function highlight(source) {
   const pieces = [];
   let offset = 0;
-  for (const { 0: text, index } of source.matchAll(cppToken)) {
-    if (index > offset) pieces.push({ text: source.slice(offset, index), type: 'plain' });
-    const type = text.startsWith('//') || text.startsWith('/*') ? 'comment'
-      : /^["']/.test(text) ? 'string'
-      : /^\d/.test(text) ? 'num'
-      : /^[a-z#]/.test(text) ? 'keyword' : 'operator';
-    pieces.push({ text, type });
-    offset = index + text.length;
-  }
+  try {
+    const tokens = tokenizer(source, { ecmaVersion: 2022 });
+    for (;;) {
+      const token = tokens.getToken();
+      if (token.type.label === 'eof') break;
+      if (token.start > offset) pieces.push({ text: source.slice(offset, token.start), type: 'plain' });
+      pieces.push({ text: source.slice(token.start, token.end), type: token.type.keyword ? 'keyword'
+        : ['string','num'].includes(token.type.label) ? token.type.label : token.type.label === 'name' ? 'name' : 'operator' });
+      offset = token.end;
+    }
+  } catch { /* An unfinished edit still displays as plain text. */ }
   pieces.push({ text: source.slice(offset), type: 'plain' });
   const lines = [[]];
   for (const piece of pieces) piece.text.split('\n').forEach((text, i) => {
     if (i) lines.push([]);
-    lines.at(-1).push({ text, type: piece.type });
+    lines.at(-1).push({ text, type: text.trim().startsWith('//') ? 'comment' : piece.type });
   });
   return lines;
 }
 
-export default function GraphCodeEditor({ source, onChange, line, disabled, label }) {
+export default function GraphCodeEditor({ source, onChange, line, disabled }) {
   const lines = useMemo(() => highlight(source), [source]);
   const input = useRef(null), paint = useRef(null), numbers = useRef(null);
   function sync() {
@@ -46,12 +47,11 @@ export default function GraphCodeEditor({ source, onChange, line, disabled, labe
     </div>
     <pre className="graph-code-paint" ref={paint} aria-hidden="true">{lines.map((parts,i) =>
       <div className={i+1===line?'executing':''} key={i}>{parts.map((p,k)=><span className={'syntax-'+p.type} key={k}>{p.text}</span>)}{'\n'}</div>)}</pre>
-    <textarea ref={input} aria-label={label} value={source} spellCheck={false}
+    <textarea ref={input} aria-label="Graph algorithm code" value={source} spellCheck={false}
       autoCapitalize="off" autoCorrect="off" readOnly={disabled} wrap="off" onScroll={sync}
       onChange={e=>onChange(e.target.value)} maxLength={16000}
       onKeyDown={e=>{
         if(e.key==='Tab'&&!disabled){e.preventDefault(); const el=e.currentTarget, start=el.selectionStart, end=el.selectionEnd;
-          if(source.length-(end-start)+2>16000)return;
           onChange(source.slice(0,start)+'  '+source.slice(end));
           requestAnimationFrame(()=>{el.selectionStart=el.selectionEnd=start+2;});}
       }} />

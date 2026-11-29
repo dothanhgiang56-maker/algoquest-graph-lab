@@ -11,4 +11,3 @@ try {
   await migrate(db, { migrationsFolder: fileURLToPath(new URL("./migrations", import.meta.url)) });
   console.log("PostgreSQL migrations applied.");
 } finally { await pool.end(); }
-

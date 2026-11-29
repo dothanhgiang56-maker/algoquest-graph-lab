@@ -24,9 +24,8 @@ export function childRequest(file, message, ms, signal) {
 export async function evaluateSubmission(submission, signal) {
   const suite = submission.questId ? suites[submission.questId] : null;
   if (submission.questId && !suite) throw new Error("Unknown quest.");
-  const simulator = !suite && /^\s*#\s*include\s*(?:<algoquest_simulator\.hpp>|"algoquest_simulator\.hpp")/m.test(submission.sourceCode);
   let compiled;
-  try { compiled = await childRequest("compile-child.js", { source: submission.sourceCode, standard: submission.standard, simulator }, 120000, signal); }
+  try { compiled = await childRequest("compile-child.js", { source: submission.sourceCode, standard: submission.standard }, 120000, signal); }
   catch (error) {
     if (signal?.aborted) throw error;
     if (error.message === "Compilation timed out.") compiled = { compileError: error.message };
@@ -39,7 +38,7 @@ export async function evaluateSubmission(submission, signal) {
     let row = { actual: null, reason: "Compilation failed." };
     if (compiled.bytes) {
       try {
-        row = await childRequest("case-child.js", { bytes: compiled.bytes, input, simulator }, 2000, signal);
+        row = await childRequest("case-child.js", { bytes: compiled.bytes, input }, 2000, signal);
         row.runtimeError = !!row.reason;
         if (expected !== null && !row.reason) row.reason = compareOutput(row.actual, expected);
       } catch (error) {
@@ -59,4 +58,3 @@ export async function evaluateSubmission(submission, signal) {
       failed: !!compiled.compileError, runtimeError: rows[0].runtimeError ? rows[0].reason : "", exitCode: status === "Completed" ? 0 : null }),
   } };
 }
-

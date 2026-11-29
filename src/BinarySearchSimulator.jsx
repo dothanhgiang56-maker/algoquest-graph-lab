@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Play,
   Pause,
@@ -9,24 +9,18 @@ import {
   SlidersHorizontal,
   Code2,
 } from "lucide-react";
-import { parseSearchInput } from "./binary-search.js";
-import { binaryFrames, binaryInput, binaryTemplate } from "./cpp/binary-simulation.js";
-import LoadCppDialog from "./cpp/LoadCppDialog.jsx";
-import { SimulationOutput, useSimulationRun } from "./cpp/SimulationRun.jsx";
-import GraphCodeEditor from "./graph/CodeEditor.jsx";
+import { binarySearchFrames, parseSearchInput } from "./binary-search.js";
 import { Bar } from "./Dashboard.jsx";
 
-const sourceKey = "algoquest:binary-search:cpp:v1";
-
-function BinaryCodeHelp() {
-  return (
-    <>
-      <p>Write an <code>int main()</code> and include <code>&lt;algoquest_simulator.hpp&gt;</code>. Standard input contains the array length, target, and sorted values, in that order.</p>
-      <p>Call <code>aq::viz::search(lo, hi, mid, comparisons)</code> to record a step. Pass <code>&#123;&#125;</code> when there is no middle index. The optional fifth argument reports a result index or <code>-1</code> for no match. The optional sixth argument provides a step note.</p>
-    </>
-  );
-}
-
+const lines = [
+  "lo = 0; hi = n − 1",
+  "while lo ≤ hi:",
+  "    mid = lo + floor((hi − lo) / 2)",
+  "    if A[mid] == target: return mid",
+  "    if A[mid] < target: lo = mid + 1",
+  "    else: hi = mid − 1",
+  "return −1",
+];
 function restore() {
   try {
     const d = JSON.parse(sessionStorage.getItem("algoquest:binary-search:v1"));
@@ -43,60 +37,31 @@ export default function BinarySearchSimulator() {
   const [input, setInput] = useState(() =>
     parseSearchInput(initial.array, initial.target),
   );
-  const [source, setSource] = useState(() => {
-    try { return sessionStorage.getItem(sourceKey) ?? binaryTemplate; }
-    catch { return binaryTemplate; }
-  });
-  const execution = useSimulationRun();
-  const busy = !!execution.phase;
   const [step, setStep] = useState(0),
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(850),
     [error, setError] = useState("");
-  const [frames, setFrames] = useState([]);
-  const [showLoad, setShowLoad] = useState(false);
-  const frame = frames[step] ?? {
-    lo: 0, hi: input.values.length - 1, mid: null, result: null, comparisons: 0,
-    explanation: "Compile a template or your own C++ program to see its steps.",
-  };
-  const final = frames.length > 0 && step === frames.length - 1;
+  const frames = useMemo(
+    () => binarySearchFrames(input.values, input.target),
+    [input],
+  );
+  const frame = frames[step];
   useEffect(() => {
     if (!playing) return;
-    if (final) {
+    if (step === frames.length - 1) {
       setPlaying(false);
       return;
     }
     const timer = setTimeout(() => setStep((s) => s + 1), speed);
     return () => clearTimeout(timer);
-  }, [playing, step, speed, final]);
-  function clearTrace() {
-    execution.cancel();
-    setPlaying(false);
-    setFrames([]);
-    setStep(0);
-  }
-  function rememberSource(text) {
-    setSource(text);
-    try { sessionStorage.setItem(sourceKey, text); } catch {}
-  }
-  function edit(text) {
-    clearTrace();
-    rememberSource(text);
-  }
-  function prepare(autoplay) {
-    execution.run(source, binaryInput(input), (trace) => binaryFrames(trace, source, input), (next) => {
-      setFrames(next);
-      setStep(autoplay ? 0 : Math.min(1, next.length - 1));
-      setPlaying(autoplay);
-    });
-  }
+  }, [playing, step, speed, frames.length]);
   function update(e) {
     e.preventDefault();
     setPlaying(false);
     try {
       const parsed = parseSearchInput(array, target);
-      clearTrace();
       setInput(parsed);
+      setStep(0);
       setError("");
       try {
         sessionStorage.setItem(
@@ -138,29 +103,22 @@ export default function BinarySearchSimulator() {
           <SlidersHorizontal size={15} />
           Apply input
         </button>
-        <button className="secondary" type="button" disabled={busy} onClick={() => {
-          setPlaying(false);
-          setShowLoad(true);
-        }}>
-          <Code2 size={15} /> Load code
-        </button>
         {error && (
           <p className="input-error" role="alert">
             {error}
           </p>
         )}
       </form>
-      <SimulationOutput execution={execution} />
       <div className="binary-grid">
         <section className="panel binary-stage">
           <div className="stage-title">
             <h2>Halve. Compare. Repeat.</h2>
-            <span className="count-pill" role="status">
-              {execution.phase || (frames.length ? `Step ${step + 1} / ${frames.length}` : "Ready")}
+            <span className="count-pill">
+              Step {step + 1} / {frames.length}
             </span>
           </div>
           <Bar
-            value={frames.length ? ((step + 1) / frames.length) * 100 : 0}
+            value={((step + 1) / frames.length) * 100}
             label="Binary Search progress"
           />
           <div className="search-target">
@@ -226,18 +184,13 @@ export default function BinarySearchSimulator() {
           <div className="controls">
             <button
               className="primary"
-              disabled={busy}
               onClick={() => {
-                if (!frames.length) {
-                  prepare(true);
-                  return;
-                }
-                if (final) setStep(0);
+                if (frame.done) setStep(0);
                 setPlaying(!playing);
               }}
             >
               {playing ? <Pause size={16} /> : <Play size={16} />}{" "}
-              {playing ? "Pause" : !frames.length ? "Compile & run" : final ? "Replay" : "Play"}
+              {playing ? "Pause" : frame.done ? "Replay" : "Play"}
             </button>
             <button
               className="secondary"
@@ -249,16 +202,13 @@ export default function BinarySearchSimulator() {
             </button>
             <button
               className="secondary"
-              disabled={busy || final}
-              onClick={() => frames.length ? move(step + 1) : prepare(false)}
+              disabled={frame.done}
+              onClick={() => move(step + 1)}
               aria-label="Step forward"
             >
               <StepForward size={16} />
             </button>
-            <button className="subtle" onClick={() => {
-              if (busy || execution.error) execution.cancel();
-              move(0);
-            }}>
+            <button className="subtle" onClick={() => move(0)}>
               <RotateCcw size={15} />
               Reset
             </button>
@@ -278,17 +228,20 @@ export default function BinarySearchSimulator() {
         <section className="panel code-panel binary-code">
           <div className="panel-title">
             <Code2 size={18} />
-            <h2>C++ source</h2>
+            <h2>What happens at each step</h2>
           </div>
-          <GraphCodeEditor source={source} line={frame.line} disabled={busy} label="Binary Search C++ code" onChange={edit} />
-          <div className="graph-code-caption">
-            <span>{source.length.toLocaleString()} / 16,000 characters</span>
-            <button className="subtle" onClick={() => edit(binaryTemplate)}>Restore template</button>
-          </div>
-          <details className="graph-api">
-            <summary>C++ input and visualization API</summary>
-            <BinaryCodeHelp />
-          </details>
+          <ol>
+            {lines.map((line, i) => (
+              <li
+                key={line}
+                className={frame.line === i + 1 ? "active" : ""}
+                aria-current={frame.line === i + 1 ? "step" : undefined}
+              >
+                <span className="line-num">{i + 1}</span>
+                <code>{line}</code>
+              </li>
+            ))}
+          </ol>
           <dl className="binary-variables">
             {[
               ["lo", frame.lo],
@@ -303,31 +256,11 @@ export default function BinarySearchSimulator() {
             ))}
           </dl>
           <p className="muted binary-hint">
-            {source === binaryTemplate
-              ? "An empty interval means there is no match. With duplicates, this template returns the first match it encounters."
-              : "The values above come from your C++ visualization calls."}
+            An empty interval means there is no match. With duplicates, this
+            version returns the first match it encounters.
           </p>
         </section>
       </div>
-      {showLoad && (
-        <LoadCppDialog
-          algorithm="Binary Search"
-          source={source}
-          starter={binaryTemplate}
-          stdin={binaryInput(input)}
-          decode={(trace, submitted) => binaryFrames(trace, submitted, input)}
-          onClose={() => setShowLoad(false)}
-          onLoad={(submitted, next, result) => {
-            rememberSource(submitted);
-            setFrames(next);
-            setStep(0);
-            execution.showResult(result);
-            setShowLoad(false);
-          }}
-        >
-          <BinaryCodeHelp />
-        </LoadCppDialog>
-      )}
     </div>
   );
 }

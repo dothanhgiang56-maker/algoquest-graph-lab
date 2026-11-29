@@ -15,6 +15,7 @@ import {
   Zap,
   HardDrive,
   UserRound,
+  LogOut,
 } from "lucide-react";
 import { Dashboard, Bar } from "./Dashboard.jsx";
 import Simulator from "./Simulator.jsx";
@@ -27,10 +28,13 @@ import {
 } from "./Challenges.jsx";
 import { readProgress, changeProgress, KEY, snapshots } from "./model.js";
 import { algorithmById } from "./algorithms.js";
-import { accountAchievements } from "./learning/achievements.js";
+import { achievements } from "./learning/achievements.js";
 import { parseRoute, pageHref } from "./navigation.js";
 import "./style.css";
 import "./experience.css";
+import { AccountProvider, useAccount } from "./account/AccountContext.jsx";
+import { api } from "./account/api.js";
+import AuthPage from "./account/AuthPage.jsx";
 import ProfilePage from "./account/ProfilePage.jsx";
 import "./account/account.css";
 
@@ -81,15 +85,11 @@ function Dialog({ children, close, kind }) {
   );
 }
 
-function currentRoute() {
-  if (/^#\/?(?:login|register)(?:[/?]|$)/i.test(location.hash))
-    history.replaceState(history.state, "", "#dashboard");
-  return parseRoute(location.hash);
-}
-
 function App() {
-  const [route, setRoute] = useState(currentRoute);
-  const [state, setState] = useState(readProgress);
+  const account = useAccount();
+  const [route, setRoute] = useState(() => parseRoute(location.hash || (location.pathname.startsWith("/profile/") ? "#" + location.pathname.slice(1) : "")));
+  const [legacyState, setLegacyState] = useState(readProgress);
+  const state = account.user ? account.progress : legacyState;
   const [step, setStep] = useState(0),
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(850);
@@ -130,7 +130,7 @@ function App() {
   }
   useEffect(() => {
     function navigate() {
-      setRoute(currentRoute());
+      setRoute(parseRoute(location.hash));
       setPlaying(false);
       setStep(0);
       setDialog(null);
@@ -139,7 +139,7 @@ function App() {
     }
     function sync(e) {
       if (e.key === KEY || e.key === null) {
-        setState(readProgress());
+        setLegacyState(readProgress());
         if (e.newValue === null) setDialog(null);
       }
     }
@@ -176,22 +176,33 @@ function App() {
   }, [toast]);
   async function apply(action, target, attempt) {
     try {
+      if (account.user) {
+        if (action === "redeem") {
+          await api("/rewards/redeem", { method: "POST", body: { itemId: target.id } });
+          await account.refreshProgress();
+          setToast(target.title + " added to your collection");
+        } else if (action === "submit") {
+          const before = account.progress;
+          const next = await account.refreshProgress();
+          setToast(next.xp > before.xp ? `${target.title} complete · +${next.xp - before.xp} XP` : `Result saved · ${attempt.status}`);
+        }
+        return;
+      }
+      if (action !== "reset") { go("Login"); return; }
       const result = await changeProgress(action, target?.id, attempt);
-      setState(result.state);
+      setLegacyState(result.state);
       if (!result.changed) return;
       if (action === "submit" && result.awarded) {
         const unlocked = result.unlocked?.length
           ? " · Unlocked: " +
             result.unlocked
-              .map((id) => accountAchievements.find((a) => a.id === id).name)
+              .map((id) => achievements.find((a) => a.id === id).name)
               .join(", ")
           : "";
         setToast(
           `${target.title} complete · +${target.xp} XP · +${target.bytes} BYTE${unlocked}`,
         );
-      } else if (action === "submit")
-        setToast("Result saved · " + attempt.status);
-      else if (action === "redeem")
+      } else if (action === "redeem")
         setToast(target.title + " added to your collection");
       else if (action === "reset") {
         switchProgram({ program: null, active: false });
@@ -209,6 +220,10 @@ function App() {
     setDialog({ type: "reset" });
   };
   const level = 1 + Math.floor(state.xp / 100);
+  async function logout() {
+    try { await account.logout(); setDialog(null); go("Dashboard"); }
+    catch (error) { setToast(error.message); }
+  }
   return (
     <div className="app-shell">
       <a
@@ -259,12 +274,12 @@ function App() {
         <div className="sidebar-bottom">
           <div className="local-state">
             <HardDrive size={14} />
-            Saved on this device
+            {account.user ? "Saved to your account" : "Guest · local progress"}
           </div>
-          <button onClick={openReset}>
+          {account.user ? <button onClick={logout}><LogOut size={14} />Log out</button> : <button onClick={openReset}>
             <RotateCcw size={14} />
             Reset progress
-          </button>
+          </button>}
         </div>
       </aside>
       <div className="workspace">
@@ -279,6 +294,7 @@ function App() {
             AlgoQuest
           </a>
           <div className="header-progress">
+            {account.user ? <a className="account-nav-link" href="#profile"><UserRound size={15} /><span>{account.user.username}</span></a> : <a className="account-nav-link" href="#login">Log in</a>}
             <span className="header-xp">
               <Zap size={14} />
               {state.xp} XP
@@ -300,9 +316,9 @@ function App() {
             </button>
           </div>
           {mobileMenu && (
-            <button className="mobile-reset secondary" onClick={openReset}>
-              <RotateCcw size={15} />
-              Reset local progress
+            <button className="mobile-reset secondary" onClick={account.user ? logout : openReset}>
+              {account.user ? <LogOut size={15} /> : <RotateCcw size={15} />}
+              {account.user ? "Log out" : "Reset local progress"}
             </button>
           )}
         </header>
@@ -311,7 +327,10 @@ function App() {
           tabIndex="-1"
           className="mx-auto w-full min-w-0"
         >
-          {page === "Profile" && <ProfilePage state={state} />}
+          {account.error && <div className="account-notice" role="alert">{account.error}<button className="subtle" onClick={() => account.refresh().catch(() => {})}>Retry</button></div>}
+          {page === "Login" && <AuthPage key="login" go={go} />}
+          {page === "Register" && <AuthPage key="register" register go={go} />}
+          {page === "Profile" && (account.loading ? <p role="status">Loading account…</p> : <ProfilePage username={route.username} />)}
           {page === "Dashboard" && (
             <Dashboard
               state={state}
@@ -374,6 +393,7 @@ function App() {
           )}
           {dialog.type === "quest" && (
             <QuestDetail
+              key={account.user?.id || "guest"}
               q={dialog.q}
               attempt={state.attempts?.[dialog.q.id]}
               submit={(attempt) => apply("submit", dialog.q, attempt)}
@@ -414,4 +434,4 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<AccountProvider><App /></AccountProvider>);

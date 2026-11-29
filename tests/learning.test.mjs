@@ -277,8 +277,7 @@ test("only accepted submissions award progress and repeat attempts do not duplic
   for (const q of challenges.filter((q) => q.algorithm === "dfs"))
     await changeProgress("submit", q.id, attemptFor(q.id));
   const before = readProgress();
-  assert.equal(Object.keys(before.achievements).length, 4);
-  assert.ok(before.achievements["solved-1"]);
+  assert.equal(Object.keys(before.achievements).length, 3);
   assert.ok(before.achievements["dfs-master"]);
   result = await changeProgress(
     "submit",

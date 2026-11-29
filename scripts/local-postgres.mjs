@@ -32,4 +32,3 @@ try {
     await client.query('CREATE DATABASE "' + name + '"');
   console.log("Local PostgreSQL ready on port " + process.env.POSTGRES_PORT);
 } finally { await client.end(); }
-

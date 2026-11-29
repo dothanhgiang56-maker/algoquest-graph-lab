@@ -9,4 +9,3 @@ else {
   chmodSync(".env", 0o600);
   console.log("Created private .env with a random local database password.");
 }
-

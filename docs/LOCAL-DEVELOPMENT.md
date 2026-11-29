@@ -31,7 +31,7 @@ Bản native dùng cluster riêng trong .local/postgres, cổng 54329, chỉ l�
 
 ```sh
 npm run db:migrate
-npm run db:seed
+npm run db:seed:demo
 npm run dev
 ```
 
@@ -40,7 +40,29 @@ npm run dev khởi động đồng thời Vite, API và judge. Nếu cổng đã
 dừng phiên đó trước; không tự chuyển cổng vì APP_ORIGIN cần khớp chính xác.
 
 Có thể chạy riêng trong 3 terminal bằng dev:ui, dev:api, dev:judge.
-Dùng đúng 127.0.0.1 thay vì đổi sang localhost, hoặc sửa APP_ORIGIN cho đồng nhất.
+Ở local, 127.0.0.1 và localhost đều được chấp nhận khi dùng đúng cổng trong
+APP_ORIGIN. Vite dev và preview dùng chung cổng này, không tự nhảy cổng khi bận.
+Cookie của hai hostname vẫn riêng biệt: đăng nhập lại khi chuyển hostname.
+Production chỉ chấp nhận chính xác origin HTTPS đã cấu hình.
+
+## Tài khoản demo
+
+Mật khẩu chung: **AlgoQuest-Demo!2026**
+
+| Username | XP | Level | AC | Tổng bài nộp | Quest đã giải | Thành tích |
+|---|---:|---:|---:|---:|---:|---:|
+| demo_user | 150 | 2 | 3 | 7 | 3 | 4 |
+| algorithm_master | 825 | 9 | 12 | 13 | 12 | 10 |
+| beginner_01 | 50 | 1 | 1 | 3 | 1 | 2 |
+
+Đây là dữ liệu giả lập có nhãn demo, không sử dụng thông tin cá nhân thật.
+Các mật khẩu đều được băm Argon2id như đăng ký thông thường.
+Seed không ghi đè tài khoản, mật khẩu hoặc tiến độ đã tồn tại.
+Tài khoản công khai mặc định tắt.
+
+- db:seed:demo: chỉ được chạy với database local, không cho NODE_ENV=production.
+- db:seed: chỉ cập nhật danh mục 19 quest, 16 achievement và collectible, không tạo user.
+- Cả hai lệnh chạy lặp không tạo dữ liệu trùng.
 
 ## Kiểm thử và build
 
@@ -52,26 +74,31 @@ npm run build
 ```
 
 Integration test tạo một database algoquest_test_<timestamp> riêng, chạy migration,
-seed, HTTP, chấm C++, giới hạn lượt nộp và quyền riêng tư của kết quả; xóa database
+seed, HTTP, đăng nhập, quyền riêng tư, chấm C++ và chống thưởng trùng; xóa database
 kiểm thử sau khi xong. Không xóa dữ liệu algoquest_local. Role local cần CREATEDB
 (cluster script và image Docker mặc định tạo role có quyền này).
 Không chạy integration test với database production.
 
 build:web tạo frontend cho Vercel, không chạy migration hay seed.
 build tạo frontend đường dẫn tương đối và AlgoQuest.html cho mô phỏng offline.
-Compile & run cần API + database + judge, nên không chạy chỉ bằng
+Tài khoản và Compile & run cần API + database + judge, nên không chạy chỉ bằng
 mở file HTML hoặc chỉ npm run preview.
 
-Muốn kiểm tra frontend đã build cùng backend, chạy npm run dev:api và
-npm run dev:judge; chạy preview có proxy /api đã cấu hình trong vite.config.js.
-Giữ cổng preview đồng nhất APP_ORIGIN khi chạy C++ hoặc nộp bài.
+Muốn kiểm tra frontend đã build cùng backend, dừng Vite dev, giữ API và judge,
+rồi chạy npm run preview. Preview dùng cổng APP_ORIGIN và proxy /api trong
+vite.config.js. Nếu dev chạy bằng npm run dev, Ctrl+C sẽ dừng cả ba tiến trình;
+sau đó khởi động dev:api, dev:judge và preview trong ba terminal riêng.
 
-## Tiến độ và lịch sử
+## Dữ liệu cũ và dữ liệu tài khoản
 
-Mở AlgoQuest để bắt đầu mô phỏng và nộp bài C++. Trình duyệt lưu XP, BYTE,
-thành tích và bài đã giải trong localStorage. API dùng một khóa ngẫu nhiên của
-trình duyệt để truy xuất kết quả và lịch sử nộp bài của trình duyệt đó.
-PostgreSQL giữ các bản ghi tài khoản cũ để lưu trữ.
+Tiến độ cũ trong trình duyệt vẫn đọc được khi ở chế độ khách. Không tự nhập XP
+từ localStorage vào tài khoản vì trình duyệt có thể tự sửa các giá trị này.
+Muốn nhận XP trên tài khoản, nộp lại lời giải để máy chủ chấm.
+Mô phỏng, đồ thị và đọc đề vẫn dùng được khi chưa đăng nhập.
+
+Mỗi tài khoản lưu bài nộp, kết quả, XP, BYTE và thành tích trong PostgreSQL.
+Bản nháp code dùng sessionStorage theo ID tài khoản và quest; không lưu cookie/token
+đăng nhập trong localStorage. Đổi tài khoản không dùng lại bản nháp quest của người trước.
 
 ## Dừng và giữ dữ liệu
 
@@ -85,14 +112,16 @@ npm run db:stop
 docker compose down
 ```
 
-Giữ volume Docker hoặc .local/postgres để giữ lịch sử nộp bài.
+Không dùng docker compose down -v hoặc xóa .local/postgres nếu muốn giữ tài khoản.
 Các lệnh đó xóa dữ liệu local; không có lệnh tự động reset database trong ứng dụng.
 
 ## Xử lý lỗi thường gặp
 
-- “The judge server is unavailable”: chạy API, kiểm tra .env và PostgreSQL.
+- “Account server unavailable”: chạy API, kiểm tra .env và PostgreSQL.
 - “Judge offline”: chạy dev:judge, chờ heartbeat rồi nộp lại.
-- “Request must come from application”: APP_ORIGIN phải khớp origin đang mở.
+- Lỗi địa chỉ trang không được chấp nhận: mở địa chỉ/cổng APP_ORIGIN; local hỗ trợ
+  cả localhost và 127.0.0.1. Sau khi đổi .env cần khởi động lại API và Vite.
+  Không tắt kiểm tra Origin, không mở mọi domain/cổng để sửa lỗi.
 - HTTP 429: chờ hết thời gian giới hạn; không tắt giới hạn trên production.
 - Cổng 54329 hoặc 5173 bận: dừng đúng phiên AlgoQuest cũ trước khi chạy lại.
-
+- Tài khoản hoạt động nhưng chấm bài không chạy: API và judge là hai tiến trình độc lập.

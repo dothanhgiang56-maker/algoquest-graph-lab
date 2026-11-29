@@ -1,6 +1,6 @@
 import { accepted, suites } from "./judge/suites.js";
 import { learningQuests } from "./learning/quests.js";
-import { evaluateAccountAchievements } from "./learning/achievements.js";
+import { evaluateAchievements } from "./learning/achievements.js";
 export const DATA = [2, 4, 1, 5, 3];
 export const KEY = "algoquest:v1";
 export const challenges = [
@@ -139,7 +139,7 @@ export function readProgress() {
           owned.reduce((n, item) => n + item.price, 0)
     )
       return emptyState();
-    const achievements = evaluateAccountAchievements(s.completed, challenges);
+    const achievements = evaluateAchievements(s.completed, challenges);
     return {
       ...s,
       achievements,
@@ -181,7 +181,7 @@ export async function changeProgress(action, id, attempt) {
           ...previous.completed,
           [id]: new Date().toISOString(),
         };
-        const achievements = evaluateAccountAchievements(completed, challenges);
+        const achievements = evaluateAchievements(completed, challenges);
         unlocked = Object.keys(achievements).filter(
           (id) => !previous.achievements[id],
         );

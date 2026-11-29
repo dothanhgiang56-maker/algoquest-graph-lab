@@ -18,4 +18,3 @@ export async function seedCatalog(db) {
   }
   for (const item of items) await db.insert(s.collectibles).values(item).onConflictDoUpdate({ target: s.collectibles.id, set: item });
 }
-

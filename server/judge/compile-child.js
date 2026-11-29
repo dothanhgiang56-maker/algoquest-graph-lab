@@ -1,12 +1,9 @@
-import { readFile } from "node:fs/promises";
 import { createToolchain, CLANG_DRIVER_DEFAULT_ARGS, compilerDiagnostics } from "@live-codes/clang-wasm/toolchain";
-process.once("message", async ({ source, standard, simulator }) => {
+process.once("message", async ({ source, standard }) => {
   try {
     const chain = await createToolchain();
     const headers = "algorithm array bit bitset cmath cstdint cstdio cstdlib deque functional iomanip iostream limits map numeric optional queue ranges set span stack string tuple unordered_map unordered_set utility vector".split(" ");
     chain.addFile("algoquest/bits/stdc++.h", new TextEncoder().encode("#pragma once\n" + headers.map(h => "#include <" + h + ">").join("\n")));
-    if (simulator) chain.addFile("algoquest/algoquest_simulator.hpp",
-      await readFile(new URL("algoquest_simulator.hpp", import.meta.url)));
     const run = chain.runtime.run.bind(chain.runtime);
     chain.runtime.run = (module, out, ...args) => {
       if (args[0] === "wasm-ld") args.push("--max-memory=67108864");
@@ -20,4 +17,3 @@ process.once("message", async ({ source, standard, simulator }) => {
     process.send(error ? { compileError: diagnostics || error.message } : { bytes: result.bytes, diagnostics });
   } catch { process.send({ systemError: "The compiler could not start." }); }
 });
-

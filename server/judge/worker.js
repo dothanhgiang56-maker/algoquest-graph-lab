@@ -49,6 +49,7 @@ export async function runWorker(db, signal) {
       // A lease outlives the bounded compiler + all test cases. Fencing tokens reject late results.
       await db.execute(sql`UPDATE submissions SET status='Queued', worker_token=NULL, started_at=NULL
         WHERE status='Running' AND started_at < now() - interval '5 minutes'`);
+      await db.delete(s.sessions).where(lt(s.sessions.expiresAt, new Date()));
       await db.delete(s.rateLimits).where(lt(s.rateLimits.expiresAt, new Date()));
       lastCleanup = Date.now();
     }
@@ -64,4 +65,3 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   try { await runWorker(db, controller.signal); }
   finally { clearInterval(timer); await pool.end(); }
 }
-

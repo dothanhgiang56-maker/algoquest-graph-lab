@@ -176,7 +176,7 @@ export function Dashboard({ state, go, openQuest, selectAlgorithm }) {
             <h2>Your next small win</h2>
             <p>
               {completed
-                ? `${completed} of ${challenges.length} quests completed on this device.`
+                ? `${completed} of ${challenges.length} quests completed${state.storage === "account" ? "." : " on this device."}`
                 : "Turn what you explore into something you can solve."}
             </p>
           </div>
@@ -202,7 +202,7 @@ export function Dashboard({ state, go, openQuest, selectAlgorithm }) {
         )}
       </section>
       <p className="workspace-note">
-        <BookOpen size={14} /> Your progress and achievements are saved on this device.
+        <BookOpen size={14} /> {state.storage === "account" ? "Learn at your own pace. Your progress is saved to your account." : "Explore at your own pace. Log in to save new submissions and earn achievements."}
       </p>
     </>
   );
