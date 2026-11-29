@@ -28,8 +28,8 @@ test("PostgreSQL integration: real HTTP, auth, judge and transactional progress"
   local.pathname = "/" + name;
   const { db, pool } = connectDatabase(local.href);
   let server, base;
-  async function start() {
-    server = createApp(db).listen(0, "127.0.0.1"); await once(server, "listening");
+  async function start(options) {
+    server = createApp(db, options).listen(0, "127.0.0.1"); await once(server, "listening");
     base = "http://127.0.0.1:" + server.address().port;
   }
   const close = () => new Promise(resolve => server.close(resolve));
@@ -208,6 +208,23 @@ test("PostgreSQL integration: real HTTP, auth, judge and transactional progress"
       assert.equal((await request("/auth/login", { username: "rate_test", password: "incorrect-password" })).status, 429);
       await db.delete(s.workerHealth);
       assert.equal((await request("/submissions", { questId: "binary-find", source: binary, requestId: randomUUID() }, bobCookie)).status, 503);
+    });
+    await t.test("inline judge compiles on demand without a persistent worker", async () => {
+      await close(); await start({ judgeMode: "inline" });
+      const health = await request("/health");
+      assert.deepEqual(health.data, { ok: true, judgeReady: true, judgeMode: "inline" });
+      const result = await request("/submissions", {
+        questId: "binary-find", source: binary, requestId: randomUUID(),
+      }, bobCookie);
+      assert.equal(result.status, 200);
+      assert.equal(result.data.status, "Accepted");
+      const stored = await request("/submissions/" + result.data.id, undefined, bobCookie);
+      assert.equal(stored.data.status, "Accepted");
+      assert.equal(stored.data.report.rows.length, 5);
+      const progress = await request("/progress", undefined, bobCookie);
+      assert.equal(progress.data.xp, 50);
+      assert.equal(Object.keys(progress.data.completed).length, 1);
+      await close(); await start();
     });
     await t.test("account achievements keep 50/100 milestones locked until enough distinct quests exist", () => {
       const completed = Object.fromEntries(challenges.map(q => [q.id, "2026-01-01T00:00:00.000Z"]));

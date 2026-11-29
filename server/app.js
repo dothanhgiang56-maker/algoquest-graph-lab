@@ -7,8 +7,9 @@ import { hashPassword, verifyPassword, verifyLoginHash, publicIdentity, createSe
 import { HttpError, accountFields, onlyFields, uuid } from "./validation.js";
 import { getProgress, getProfile, redeem } from "./progress.js";
 import { suites } from "../src/judge/suites.js";
+import { runInlineSubmission } from "./judge/inline.js";
 
-export function createApp(db) {
+export function createApp(db, { judgeMode = config.judgeMode } = {}) {
   const app = express();
   app.disable("x-powered-by");
   app.use((req, res, next) => {
@@ -27,8 +28,12 @@ export function createApp(db) {
   const clientIP = req => process.env.VERCEL ? String(req.headers["x-vercel-forwarded-for"] || req.socket.remoteAddress).split(",")[0].trim() : req.socket.remoteAddress;
   app.get("/api/health", async (_req, res) => {
     await db.execute(sql`SELECT 1`);
-    const [worker] = await db.select().from(s.workerHealth).where(eq(s.workerHealth.id, "judge"));
-    res.json({ ok: true, judgeReady: !!worker && Date.now() - worker.seenAt.getTime() < 30000 });
+    let judgeReady = judgeMode === "inline";
+    if (!judgeReady) {
+      const [worker] = await db.select().from(s.workerHealth).where(eq(s.workerHealth.id, "judge"));
+      judgeReady = !!worker && Date.now() - worker.seenAt.getTime() < 30000;
+    }
+    res.json({ ok: true, judgeReady, judgeMode });
   });
   app.get("/api/auth/me", async (req, res) => res.json({ user: publicIdentity(await currentUser(db, req)) }));
   app.post("/api/auth/register", async (req, res) => {
@@ -96,10 +101,14 @@ export function createApp(db) {
     if (existing) {
       if (existing.sourceCode !== source || existing.questId !== questId || (practice && (existing.stdin !== req.body.stdin || existing.standard !== req.body.standard)))
         throw new HttpError(409, "This request ID belongs to a different submission.");
-      return res.json({ id: existing.id, status: existing.status });
+      const result = judgeMode === "inline" && existing.status === "Queued"
+        ? await runInlineSubmission(db, existing) : existing;
+      return res.json({ id: result.id, status: result.status });
     }
-    const [worker] = await db.select().from(s.workerHealth).where(eq(s.workerHealth.id, "judge"));
-    if (!worker || Date.now() - worker.seenAt.getTime() > 30000) throw new HttpError(503, "The judge is offline. Your draft is safe; please try again when it is available.");
+    if (judgeMode === "worker") {
+      const [worker] = await db.select().from(s.workerHealth).where(eq(s.workerHealth.id, "judge"));
+      if (!worker || Date.now() - worker.seenAt.getTime() > 30000) throw new HttpError(503, "The judge is offline. Your draft is safe; please try again when it is available.");
+    }
     await rateLimit(db, "submit:" + user.id, 20, 600000);
     const row = await db.transaction(async tx => {
       await tx.select().from(s.userProgress).where(eq(s.userProgress.userId, user.id)).for("update");
@@ -114,7 +123,8 @@ export function createApp(db) {
         throw new HttpError(409, "This request ID belongs to a different submission.");
       return selected;
     });
-    res.status(202).json({ id: row.id, status: row.status });
+    const result = judgeMode === "inline" ? await runInlineSubmission(db, row) : row;
+    res.status(judgeMode === "inline" ? 200 : 202).json({ id: result.id, status: result.status });
   }
   app.post("/api/submissions", (req, res) => enqueue(req, res, false));
   app.post("/api/practice", (req, res) => enqueue(req, res, true));

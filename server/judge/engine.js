@@ -1,9 +1,13 @@
 import { fork } from "node:child_process";
+import { existsSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { suites, compareOutput } from "../../src/judge/suites.js";
 export function childRequest(file, message, ms, signal) {
   return new Promise((resolve, reject) => {
-    const child = fork(fileURLToPath(new URL(file, import.meta.url)), [], {
+    const modulePath = fileURLToPath(new URL(file, import.meta.url));
+    const childPath = existsSync(modulePath) ? modulePath : resolvePath(process.cwd(), "server/judge", file);
+    const child = fork(childPath, [], {
       execArgv: ["--max-old-space-size=512"], serialization: "advanced",
       env: { PATH: process.env.PATH, LANG: "C.UTF-8" }, stdio: ["ignore", "ignore", "ignore", "ipc"],
     });

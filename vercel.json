@@ -2,7 +2,11 @@
   "framework": "vite",
   "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
-  "functions": { "api/index.js": { "maxDuration": 30, "excludeFiles": "{public/compiler/**,server/judge/**,server/test/**,tests/**,dist/**}" } },
+  "functions": { "api/index.js": {
+    "maxDuration": 300,
+    "includeFiles": "{server/judge/**,src/judge/**,node_modules/@live-codes/clang-wasm/**,node_modules/@bjorn3/browser_wasi_shim/**,node_modules/@wasm-idle/**,node_modules/fflate/**}",
+    "excludeFiles": "{public/compiler/**,server/test/**,tests/**,dist/**}"
+  } },
   "rewrites": [{ "source": "/api/:path*", "destination": "/api" }, { "source": "/profile/:username", "destination": "/index.html" }],
   "headers": [{ "source": "/(.*)", "headers": [
     { "key": "X-Content-Type-Options", "value": "nosniff" },

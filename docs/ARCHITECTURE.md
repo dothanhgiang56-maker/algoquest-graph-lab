@@ -9,7 +9,8 @@ The current public GitHub Pages site has not been updated by this work.
 flowchart LR
   Browser["React / Vite UI"] -->|"same-origin JSON + HttpOnly cookie"| API["Express API / Vercel Node function"]
   API -->|"Drizzle / pg, pooled TLS in production"| PG[("PostgreSQL")]
-  Worker["Separate judge coordinator"] -->|"claim queue / save results"| PG
+  Worker["Local or dedicated judge coordinator"] -->|"claim queue / save results"| PG
+  API -->|"Vercel inline mode"| Compiler
   Worker --> Compiler["Clang WASM child process"]
   Worker --> Runner["WASI child process for each test"]
   Runner -->|"bounded result"| Worker
@@ -88,7 +89,9 @@ The HTTP layer validates email, date parts and password confirmation.
 POST /submissions accepts quest ID, source and request ID only.
 There is no award/result callback endpoint exposed to browsers.
 
-A worker claims a queued row with FOR UPDATE SKIP LOCKED and a unique lease token.
+In worker mode, a worker claims a queued row with FOR UPDATE SKIP LOCKED and a
+unique lease token. In Vercel inline mode, the request atomically claims its own
+queued row and stores the result before responding.
 After actual C++ evaluation, result, first completion, XP transaction, BYTE, cached
 progress and achievement ownership commit in one transaction. A per-user progress
 row lock serializes concurrent successful submissions and redemption.
@@ -126,10 +129,11 @@ not a hardened native-code competitive programming service.
 Browser visualizers still interpret bounded, intentionally limited algorithm
 languages. They do not run arbitrary compiled C++ and never award account XP.
 
-A prepared Dockerfile runs the coordinator as an unprivileged user. Production
-needs an independently hosted, resource-limited worker and defense in depth;
-see DEPLOYMENT.md. Docker was unavailable on this Mac, so the image has not
-been built or validated here. No user C++ runs inside Vercel Functions.
+A prepared Dockerfile can run the coordinator as an unprivileged user for a
+dedicated-worker deployment. Vercel instead runs the same compiler and runner
+children inside a Node Function with a 300-second ceiling. WASI still has no
+preopened filesystem, sockets or environment. This is suitable for the current
+educational workload, not a general native-code execution service.
 
 Current test suites are public and small, appropriate for practice. Before public
 competitions add hidden/generated tests, stronger sandbox/VM isolation, abuse

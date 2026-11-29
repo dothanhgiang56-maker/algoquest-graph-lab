@@ -31,21 +31,17 @@ Nguồn vận hành: [Neon pooling](https://neon.com/docs/connect/connection-poo
 [Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres),
 [Supabase Free backups](https://supabase.com/kb/faqs/platform/free-plan-backups).
 
-**Điểm cần tính trước:** judge local hiện poll PostgreSQL liên tục và ghi heartbeat.
-Nếu chạy nguyên trạng 24/7 trên cloud, database không có cơ hội ngủ; mức sàn 0,25 CU
-nhân 720 giờ tương đương khoảng 180 CU-hours/tháng, có thể vượt 100 CU-hours Free.
-Vì vậy Neon phù hợp thử nghiệm theo phiên, chưa nên hứa vận hành judge 24/7 miễn phí.
-Trước khi mở rộng cần chuyển sang cơ chế đánh thức worker theo sự kiện/hàng đợi,
-hoặc chọn hạn mức phù hợp sau khi người dùng chấp thuận. Chưa xây dịch vụ trả phí.
-Supabase cũng có giới hạn shared compute và storage; không loại bỏ nhu cầu host judge riêng.
+Local vẫn dùng worker poll PostgreSQL. Production Vercel tự dùng chế độ inline:
+mỗi request chấm bài biên dịch và chạy WASM trong Function, nên không cần worker
+24/7 và database có thể ngủ khi không có người dùng.
 
 ## Kiến trúc khi triển khai
 
 1. Vercel phục vụ React/Vite và một Node.js Function cho /api.
 2. PostgreSQL cloud lưu tài khoản, phiên, bài nộp và lịch sử tiến độ.
-3. Một máy/container riêng chạy server/judge/worker.js.
-4. Frontend chỉ gửi source; API tạo job; worker tự lấy job từ DB và ghi kết quả.
-5. API không import bộ biên dịch; Vercel không chạy C++.
+3. Frontend chỉ gửi source; API tạo submission, chấm WASM inline và ghi kết quả.
+4. Local hoặc host riêng vẫn dùng server/judge/worker.js với `JUDGE_MODE=worker`.
+5. Function đóng gói compiler/runner con, giới hạn 300 giây và không chạy native C++.
 
 [Express trên Vercel](https://vercel.com/docs/frameworks/backend/express)
 hỗ trợ export ứng dụng Node. Dự án đã chuẩn bị api/index.js, vercel.json,
@@ -63,6 +59,7 @@ Vercel attachDatabasePool quản lý kết nối idle khi Function tạm ngưng.
 | APP_ORIGIN | http://127.0.0.1:5173 | Origin HTTPS chính xác, không dấu / cuối |
 | NODE_ENV | development | production |
 | DB_POOL_MAX | 3 mặc định | 3 mặc định; chỉnh theo giới hạn provider |
+| JUDGE_MODE | worker | Tự động là inline trên Vercel; có thể đặt inline rõ ràng |
 | API_PORT | 3001 | Không dùng bởi Vercel Function |
 | RUN_PRODUCTION_MIGRATIONS | Không cần | Chỉ đặt approved cho lệnh migration đã được duyệt |
 | POSTGRES_USER/PASSWORD/DB/PORT | Dùng setup/Compose | Không cần trên Vercel |
@@ -130,15 +127,14 @@ Không cần key Neon/Supabase trong frontend; driver pg dùng server connection
    profile private/public, refresh, và URL /profile/username. Không tự tắt
    CSRF kiểm tra origin để chữa lỗi tên miền.
 
-9. Chuẩn bị host judge độc lập (phần dưới), cùng database nhưng môi trường riêng.
-   /api/health trả judgeReady:true khi worker sẵn sàng. Nếu chưa có worker,
-   người dùng vẫn đăng ký/login/xem hồ sơ; nộp bài trả lỗi rõ ràng, không giả Accepted.
+9. Kiểm tra /api/health trả `judgeReady:true` và `judgeMode:inline`. Production
+   Vercel không cần heartbeat worker.
 
 10. Chấm một bài AC, một bài WA, nộp AC lần nữa để xác nhận không thưởng trùng.
     Kiểm tra backup/restore và theo dõi hạn mức. Chỉ promote production sau khi
     được đồng ý. Không dùng bản local demo seed làm dữ liệu production.
 
-## Judge riêng: phần đã chuẩn bị và phần cần làm
+## Judge riêng tùy chọn cho host khác hoặc tải lớn
 
 Local đã chạy bộ chấm WASM trong tiến trình riêng và kiểm thử thực tế.
 Dockerfile.judge đã chuẩn bị nhưng **chưa chạy Docker build**, vì máy không có Docker.
@@ -163,4 +159,4 @@ Trước một hệ thống thi công khai cần kiểm thử image, pin image d
 giới hạn tổng memory/CPU, phân tách coordinator với sandbox executor bằng
 network namespace/microVM, test ẩn đủ mạnh, giám sát queue, chính sách lưu source,
 và backup định kỳ. Giữ schema submission/lease để thay engine mà không đổi frontend.
-Không chạy unrestricted native C++ trong API/Vercel Functions.
+Không chạy unrestricted native C++; Vercel chỉ chạy module WASM bị giới hạn.
