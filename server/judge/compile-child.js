@@ -11,7 +11,7 @@ process.once("message", async ({ source, standard }) => {
     };
     const { result, raw, error } = await chain.captureCompilerOutput(() => chain.runtime.compileArtifact(source, {
       language: "CPP", fileName: "main.cpp",
-      compileArgs: [...CLANG_DRIVER_DEFAULT_ARGS, "-Ialgoquest", "-std=" + (standard === "c++23" ? "c++23" : "c++26"), "-O0", "-pedantic-errors"],
+      compileArgs: [...CLANG_DRIVER_DEFAULT_ARGS, "-Ialgoquest", "-std=" + (standard === "c++23" ? "c++23" : "c++26"), "-O0", "-Wno-vla-cxx-extension"],
     }));
     const diagnostics = compilerDiagnostics(raw).join("\n").slice(0, 8000);
     process.send(error ? { compileError: diagnostics || error.message } : { bytes: result.bytes, diagnostics });

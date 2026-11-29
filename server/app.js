@@ -95,6 +95,10 @@ export function createApp(db, { judgeMode = config.judgeMode } = {}) {
       throw new HttpError(400, "Enter a C++ solution up to 16,000 characters and a valid request ID.");
     const questId = practice ? null : req.body.questId;
     if (!practice && (!Object.hasOwn(suites, questId) || typeof questId !== "string")) throw new HttpError(404, "Quest not found.");
+    if (!practice) {
+      const [catalogQuest] = await db.select({ id: s.quests.id }).from(s.quests).where(eq(s.quests.id, questId)).limit(1);
+      if (!catalogQuest) throw new HttpError(503, "The quest catalog is not initialized. Please contact the site owner.");
+    }
     if (practice && (typeof req.body.stdin !== "string" || req.body.stdin.length > 8000 || !["c++23", "c++26"].includes(req.body.standard)))
       throw new HttpError(400, "Check the input and C++ standard.");
     const [existing] = await db.select().from(s.submissions).where(and(eq(s.submissions.userId, user.id), eq(s.submissions.idempotencyKey, requestId)));

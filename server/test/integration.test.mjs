@@ -186,6 +186,9 @@ test("PostgreSQL integration: real HTTP, auth, judge and transactional progress"
       assert.equal(isolated.status, "Completed"); assert.equal(isolated.report.output, "1 1");
       const memory = await evaluate('#include <cstdlib>\nint main(){volatile char* p=(char*)std::malloc(100*1024*1024);return p?0:7;}');
       assert.equal(memory.status, "Runtime Error");
+      const commonVla = await evaluate('#include <iostream>\nint main(){volatile int n=1;long long a[n];a[0]=42;std::cout<<a[0];}');
+      assert.equal(commonVla.status, "Completed");
+      assert.equal(commonVla.report.output, "42");
     });
     await t.test("database and session persist across API restart; session expiration and logout revoke access", async () => {
       await close(); await start();
