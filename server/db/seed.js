@@ -1,13 +1,10 @@
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { connectDatabase } from "./index.js";
 import * as s from "./schema.js";
 import { seedCatalog, challenges } from "../catalog.js";
-import { hashPassword } from "../auth.js";
 import { awardCompletion } from "../progress.js";
 import { suites } from "../../src/judge/suites.js";
-export const DEMO_PASSWORD = "AlgoQuest-Demo!2026";
 export async function seedDemo(db) {
   await seedCatalog(db);
   const demos = [["demo_user", 3], ["algorithm_master", 12], ["beginner_01", 1]];
@@ -15,9 +12,9 @@ export async function seedDemo(db) {
     await db.transaction(async tx => {
       const [created] = await tx.insert(s.users).values({
         username, email: username + "@example.test", phoneNumber: "+12025550100",
-        dateOfBirth: "2000-01-15", passwordHash: await hashPassword(DEMO_PASSWORD),
+        dateOfBirth: "2000-01-15", passwordHash: "disabled",
       }).onConflictDoNothing().returning();
-      // Idempotent and does not overwrite an existing person's credentials or progress.
+      // Keep historical fixtures idempotent, including existing progress.
       if (!created) return;
       await tx.insert(s.userProgress).values({ userId: created.id });
       const order = [...challenges.filter(q => ["binary-find", "dfs-traversal", "bfs-traversal", "dijkstra-distance"].includes(q.id)),
@@ -47,3 +44,4 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
     console.log(demo ? "Local demo users and catalog seeded." : "Quest and achievement catalog seeded (no users).");
   } finally { await pool.end(); }
 }
+

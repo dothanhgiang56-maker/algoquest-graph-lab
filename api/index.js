@@ -6,3 +6,4 @@ validateConfig();
 const { db, pool } = connectDatabase();
 if (process.env.VERCEL) attachDatabasePool(pool);
 export default createApp(db);
+

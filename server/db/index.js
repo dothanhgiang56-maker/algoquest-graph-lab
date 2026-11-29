@@ -12,3 +12,4 @@ export function connectDatabase(url = config.databaseUrl) {
   pool.on("error", () => console.error("Database connection interrupted."));
   return { db: drizzle(pool, { schema }), pool };
 }
+

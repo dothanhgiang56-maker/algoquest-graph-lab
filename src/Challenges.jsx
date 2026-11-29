@@ -15,7 +15,7 @@ import {
 import { challenges, items } from "./model.js";
 import { algorithms, algorithmById } from "./algorithms.js";
 import { AlgorithmIcon } from "./AlgorithmVisual.jsx";
-import { achievements, accountAchievements } from "./learning/achievements.js";
+import { accountAchievements } from "./learning/achievements.js";
 import { Bar } from "./Dashboard.jsx";
 import { pageHref } from "./navigation.js";
 import { PixelAvatar } from "./Art.jsx";
@@ -132,7 +132,7 @@ export function QuestPage({
         {algorithm !== "all"
           ? " in " + algorithmById[algorithm].shortName
           : " to explore"}
-        <span>{state.storage === "account" ? "Progress saved to your account" : "Guest progress · log in to save new submissions"}</span>
+        <span>Progress saved on this device</span>
       </div>
       <div className="quest-catalog">
         {visible.map((q, i) => {
@@ -298,7 +298,7 @@ export function QuestDetail({ q, attempt, submit }) {
 }
 
 export function AchievementPage({ state }) {
-  const collection = state.storage === "account" ? accountAchievements : achievements;
+  const collection = accountAchievements;
   const [filter, setFilter] = useState("all");
   const unlocked = Object.keys(state.achievements).length;
   return (
@@ -326,7 +326,7 @@ export function AchievementPage({ state }) {
             label="Achievements unlocked"
           />
         </div>
-        <span className="local-chip">{state.storage === "account" ? "Saved to your account" : "Saved on this device"}</span>
+        <span className="local-chip">Saved on this device</span>
       </section>
       <div className="filter-row" role="group" aria-label="Achievement filter">
         {[

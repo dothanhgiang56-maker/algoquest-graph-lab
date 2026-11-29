@@ -41,7 +41,8 @@ export const userProgress = pgTable("user_progress", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [check("progress_nonnegative", sql`${t.totalXP} >= 0 AND ${t.completedQuests} >= 0 AND ${t.byteBalance} >= 0`)]);
 export const submissions = pgTable("submissions", {
-  id: id(), userId: userRef(), questId: text("quest_id").references(() => quests.id),
+  id: id(), userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  browserKey: text("browser_key"), questId: text("quest_id").references(() => quests.id),
   sourceCode: text("source_code").notNull(), stdin: text("stdin").notNull().default(""),
   standard: text("standard").notNull().default("c++26"), status: text("status").notNull().default("Queued"),
   report: jsonb("report"), submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
@@ -49,10 +50,13 @@ export const submissions = pgTable("submissions", {
   workerToken: uuid("worker_token"), idempotencyKey: uuid("idempotency_key").notNull(),
 }, t => [
   uniqueIndex("submission_request_unique").on(t.userId, t.idempotencyKey),
+  uniqueIndex("submission_browser_request_unique").on(t.browserKey, t.idempotencyKey),
   index("submission_user_time_idx").on(t.userId, t.submittedAt),
+  index("submission_browser_time_idx").on(t.browserKey, t.submittedAt),
   index("submission_queue_idx").on(t.status, t.submittedAt),
   check("submission_status", sql`${t.status} IN ('Queued','Running','Accepted','Wrong Answer','Time Limit Exceeded','Runtime Error','Compilation Error','System Error','Cancelled','Completed')`),
   check("source_length", sql`length(${t.sourceCode}) BETWEEN 1 AND 16000 AND length(${t.stdin}) <= 8000`),
+  check("submission_owner", sql`(${t.userId} IS NOT NULL) <> (${t.browserKey} IS NOT NULL)`),
 ]);
 export const completions = pgTable("quest_completions", {
   id: id(), userId: userRef(), questId: text("quest_id").notNull().references(() => quests.id),
@@ -77,3 +81,4 @@ export const rateLimits = pgTable("rate_limits", {
 export const workerHealth = pgTable("worker_health", {
   id: text("id").primaryKey(), seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
 });
+

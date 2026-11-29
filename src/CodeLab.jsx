@@ -3,7 +3,6 @@ import { AlertCircle, Code2, Play, Terminal } from "lucide-react";
 import { traceProgram } from "./cpp/trace";
 import { useCompiler } from "./cpp/useCompiler";
 import "./code-lab.css";
-import { useAccount } from "./account/AccountContext.jsx";
 
 const examples = [
   {
@@ -97,7 +96,6 @@ function lastEditor() {
 }
 
 export function CodeEditor({ program, onLoad, cancel }) {
-  const account = useAccount();
   const [draft] = useState(lastEditor);
   const [source, setSource] = useState(
     draft?.source ?? program?.source ?? examples[0].source,
@@ -264,7 +262,6 @@ export function CodeEditor({ program, onLoad, cancel }) {
         ) : (
           <button
             className="primary"
-            disabled={!account.user}
             onClick={() => {
               setError(null);
               remember();
@@ -283,7 +280,6 @@ export function CodeEditor({ program, onLoad, cancel }) {
           Cancel
         </button>
       </div>
-      {!account.user && <p><a href="#login">Log in</a> to compile and run C++. Simulate code remains available for supported algorithm snippets.</p>}
       {(busy || compiler.result) && (
         <section className="compiler-result" aria-label="Compiler result">
           <strong role="status">

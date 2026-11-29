@@ -19,8 +19,7 @@ performed by browser Web Workers. The algorithm visualizers use bounded interpre
 7. Only then compare cloud providers and document Vercel + a separate judge host.
 
 No cloud account, database, API key or deployment is authorized by this task.
-No push or deployment was performed. The former automatic Pages workflow was
-changed to manual-only; a separate CI workflow tests the application without publishing.
+No push to main: the existing main workflow would publish automatically.
 Docker is not installed on this Mac; test with native local PostgreSQL and provide
 Compose for reproducibility. Drizzle is lighter than introducing Prisma's generated
 client into this JavaScript project; SQL migrations remain reviewable and portable.

@@ -7,8 +7,6 @@ const pageNames = [
   "Achievements",
   "Rewards",
   "Profile",
-  "Login",
-  "Register",
 ];
 export function parseRoute(hash = "") {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
@@ -17,7 +15,6 @@ export function parseRoute(hash = "") {
   const id = selected || new URLSearchParams(query).get("algorithm");
   return {
     page,
-    ...(page === "Profile" && selected ? { username: selected } : {}),
     algorithm: algorithmById[id]
       ? id
       : page === "Simulator"
