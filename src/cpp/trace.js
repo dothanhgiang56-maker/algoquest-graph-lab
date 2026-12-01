@@ -1,10 +1,11 @@
 import { parseProgram, TraceError } from "./parser.js";
+import { MAX_STEPS } from "../trace/schema.js";
 
 // Snapshots share immutable array values. A write replaces only the array it
 // changes, so stepping back also restores the exact earlier memory and output.
 export function traceProgram(source, stdin = "") {
   source = source.replace(/\r\n?/g, "\n");
-  const { statements, hasMain } = parseProgram(source);
+  const { statements, hasMain, functions = [] } = parseProgram(source);
   if (stdin.length > 8000)
     throw new Error("Use at most 8,000 characters of input.");
   const input = stdin.trim() ? stdin.trim().split(/\s+/) : [];
@@ -14,6 +15,8 @@ export function traceProgram(source, stdin = "") {
     consumed = 0,
     accesses = [],
     operations = 0;
+  const functionMap = new Map(functions.map((fn) => [fn.id, fn])),
+    callStack = [];
   const fail = (node, message) => {
     throw new TraceError(node.line, message);
   };
@@ -28,9 +31,10 @@ export function traceProgram(source, stdin = "") {
     return value;
   }
   function convert(value, type, node) {
-    return type === "bool"
-      ? Number(Boolean(value))
-      : integer(Math.trunc(value), node);
+    if (type === "bool") return Number(Boolean(value));
+    if (type === "string") return String(value);
+    if (type === "double") return finite(Number(value), node);
+    return integer(Math.trunc(Number(value)), node);
   }
   function lookup(id, node) {
     for (let i = scopes.length - 1; i >= 0; i--)
@@ -38,10 +42,10 @@ export function traceProgram(source, stdin = "") {
     fail(node, `Variable '${id}' has not been declared.`);
   }
   function record(node, explanation) {
-    if (frames.length >= 1500)
+    if (frames.length >= MAX_STEPS)
       fail(
         node,
-        "Trace exceeds 1,500 steps. Use a smaller input or check the loop condition.",
+        `Trace exceeds ${MAX_STEPS.toLocaleString()} steps. Use a smaller input or check the loop condition.`,
       );
     const visible = new Map(scopes.flatMap((scope) => [...scope]));
     if (visible.size > 64) fail(node, "Display up to 64 variables at a time.");
@@ -58,6 +62,7 @@ export function traceProgram(source, stdin = "") {
       accesses,
       output,
       consumed,
+      callStack: [...callStack],
     });
     accesses = [];
   }
@@ -72,19 +77,21 @@ export function traceProgram(source, stdin = "") {
     }
     if (!Array.isArray(entry.value))
       fail(node, `${node.id} is not an array or vector.`);
-    if (node.index.floating)
-      fail(node, "An array index must be an integer expression.");
-    const index = numeric(node.index);
-    if (index < 0 || index >= entry.value.length)
-      fail(
-        node,
-        `Index ${index} is outside ${node.id} (length ${entry.value.length}).`,
-      );
-    return { entry, index, id: node.id, label: `${node.id}[${index}]` };
+    const indices = (node.indices || [node.index]).map((indexNode) => {
+      if (indexNode.floating) fail(node, "An array index must be an integer expression.");
+      return numeric(indexNode);
+    });
+    let target = entry.value;
+    for (const index of indices) {
+      if (!Array.isArray(target) || index < 0 || index >= target.length)
+        fail(node, `Index ${index} is outside ${node.id}.`);
+      target = target[index];
+    }
+    return { entry, index: indices[0], indices, id: node.id, label: `${node.id}${indices.map((index) => `[${index}]`).join("")}` };
   }
   function read(ref, node) {
     const value =
-      ref.index === null ? ref.entry.value : ref.entry.value[ref.index];
+      ref.index === null ? ref.entry.value : ref.indices.reduce((value, index) => value[index], ref.entry.value);
     if (value === null) fail(node, `${ref.label} has not been initialized.`);
     if (ref.index !== null)
       accesses.push({ id: ref.id, index: ref.index, write: false });
@@ -96,14 +103,20 @@ export function traceProgram(source, stdin = "") {
     const stored = convert(value, ref.entry.type, node);
     if (ref.index === null) ref.entry.value = stored;
     else {
-      const copy = [...ref.entry.value];
-      copy[ref.index] = stored;
+      const copy = structuredClone(ref.entry.value);
+      let target = copy;
+      for (const index of ref.indices.slice(0, -1)) target = target[index];
+      target[ref.indices.at(-1)] = stored;
       ref.entry.value = copy;
     }
     accesses.push({ id: ref.id, index: ref.index, write: true });
     return stored;
   }
   function arithmetic(op, a, b, node, floating) {
+    if (op === "+" && (typeof a === "string" || typeof b === "string"))
+      return String(a) + String(b);
+    if ((typeof a !== "number" || typeof b !== "number") && !["==", "!=", "<", "<=", ">", ">="].includes(op))
+      fail(node, `Operator '${op}' requires numeric operands.`);
     if (op === "%" && floating)
       fail(node, "Remainder requires integer operands.");
     if ((op === "/" || op === "%") && b === 0) fail(node, "Division by zero.");
@@ -141,8 +154,8 @@ export function traceProgram(source, stdin = "") {
   }
   function collection(node) {
     const entry = lookup(node.id, node);
-    if (!entry.vector)
-      fail(node, `${node.id} must be a vector for this operation.`);
+    if (!entry.container)
+      fail(node, `${node.id} must be a vector, queue or stack for this operation.`);
     return entry;
   }
   function numeric(node) {
@@ -153,6 +166,8 @@ export function traceProgram(source, stdin = "") {
         return node.floating
           ? finite(node.value, node)
           : integer(node.value, node);
+      case "text":
+        return node.value;
       case "intCast": {
         const value = Math.trunc(numeric(node.arg));
         if (value < -2147483648 || value > 2147483647)
@@ -181,17 +196,44 @@ export function traceProgram(source, stdin = "") {
       case "ternary":
         return numeric(numeric(node.condition) ? node.yes : node.no);
       case "method": {
-        if (node.method !== "size")
-          fail(node, "push_back must be a separate statement.");
+        if (!["size", "front", "back", "top", "empty"].includes(node.method))
+          fail(node, `${node.method} must be a separate statement.`);
         argumentsOf(node, 0);
-        return collection(node).value.length;
+        const entry = collection(node);
+        if (node.method === "size") return entry.value.length;
+        if (node.method === "empty") return Number(entry.value.length === 0);
+        if (!entry.value.length) fail(node, `${node.id} is empty.`);
+        if (node.method === "front") return entry.value[0];
+        return entry.value.at(-1);
       }
       case "call": {
         if (node.id === "swap")
           fail(node, "swap must be a separate statement.");
-        argumentsOf(node, ["abs", "sqrt"].includes(node.id) ? 1 : 2);
-        const value = Math[node.id](...node.args.map(numeric));
-        return node.floating ? finite(value, node) : integer(value, node);
+        if (["min", "max", "abs", "pow", "sqrt"].includes(node.id)) {
+          argumentsOf(node, ["abs", "sqrt"].includes(node.id) ? 1 : 2);
+          const value = Math[node.id](...node.args.map(numeric));
+          return node.floating ? finite(value, node) : integer(value, node);
+        }
+        const fn = functionMap.get(node.id);
+        if (!fn) fail(node, `Function '${node.id}' is outside the supported C++ subset.`);
+        if (fn.params.length !== node.args.length)
+          fail(node, `${node.id} expects ${fn.params.length} argument(s).`);
+        if (callStack.length >= 64) fail(node, "Maximum call depth of 64 exceeded.");
+        const args = node.args.map(numeric);
+        callStack.push(`${node.id}(${args.join(", ")})`);
+        try {
+          const result = runScope(() => {
+            fn.params.forEach((parameter, index) => {
+              scopes.at(-1).set(parameter.id, { value: convert(args[index], parameter.type, node), type: parameter.type, constant: false, vector: false });
+            });
+            record(node, `Call ${node.id}().`);
+            return execute(fn.body);
+          });
+          if (result?.kind !== "return")
+            return fn.returnType === "void" ? 0 : fail(node, `${node.id}() finished without returning a value.`);
+          if (fn.returnType === "void") return 0;
+          return convert(result.value, fn.returnType, node);
+        } finally { callStack.pop(); }
       }
       default:
         fail(
@@ -209,12 +251,12 @@ export function traceProgram(source, stdin = "") {
     const scope = scopes.at(-1),
       messages = [];
     const global = hasMain && scopes.length === 1;
-    for (const { id, array, size, init, fill } of node.entries) {
+    for (const { id, array, sizes = [], size, init, fill } of node.entries) {
       if (scope.has(id))
         fail(node, `'${id}' is already declared in this scope.`);
       const convertValue = (value) => convert(value, node.type, node);
       let value;
-      if (array || node.vector) {
+      if (array || node.container) {
         if (init && !Array.isArray(init))
           fail(node, "Initialize this collection with a brace list.");
         if (array && !size && !init?.length)
@@ -224,23 +266,32 @@ export function traceProgram(source, stdin = "") {
             node,
             "An array or vector length must be an integer expression.",
           );
-        const length = lengthOf(
-          size ? numeric(size) : (init?.length ?? 0),
-          node,
-        );
+        const dimensions = sizes.length
+          ? sizes.map((dimension) => dimension ? lengthOf(numeric(dimension), node) : null)
+          : [size ? lengthOf(numeric(size), node) : (init?.length ?? 0)];
+        if (dimensions.length === 1 && dimensions[0] === null && init)
+          dimensions[0] = init.length;
+        if (dimensions.some((dimension) => dimension === null)) fail(node, "Specify every array dimension.");
+        if (dimensions.length > 2) fail(node, "Display one-dimensional or two-dimensional arrays.");
+        const length = dimensions[0];
+        if (dimensions.reduce((total, dimension) => total * dimension, 1) > 1024)
+          fail(node, "A two-dimensional array may contain at most 1,024 cells.");
+        if (dimensions.length > 1 && init) fail(node, "Initialize a two-dimensional array with assignments in the simulator.");
         if (init && init.length > length)
           fail(node, "There are more initializers than array cells.");
         const initial = fill
           ? convertValue(numeric(fill))
-          : node.vector || init || global
+          : node.container || init || global
             ? 0
             : null;
-        value = Array(length).fill(initial);
+        value = dimensions.length === 2
+          ? Array.from({ length }, () => Array(dimensions[1]).fill(initial))
+          : Array(length).fill(initial);
         init?.forEach((expr, i) => {
           value[i] = convertValue(numeric(expr));
         });
         messages.push(
-          `Create ${id} with ${length} cell${length === 1 ? "" : "s"}.`,
+          `Create ${id} with ${dimensions.join(" × ")} cell${dimensions.reduce((a, b) => a * b, 1) === 1 ? "" : "s"}.`,
         );
       } else {
         if (Array.isArray(init) && init.length > 1)
@@ -263,6 +314,7 @@ export function traceProgram(source, stdin = "") {
         type: node.type,
         constant: node.constant,
         vector: node.vector,
+        container: node.container || (node.vector ? "vector" : null),
       });
       accesses.push({ id, index: null, write: true });
     }
@@ -292,7 +344,7 @@ export function traceProgram(source, stdin = "") {
       if (node.init) execute(node.init);
       while (test(node, node.condition)) {
         const flow = runScope(() => execute(node.body));
-        if (flow === "return") return flow;
+        if (flow?.kind === "return") return flow;
         if (flow === "break") break;
         if (node.increment) execute(node.increment);
       }
@@ -303,7 +355,9 @@ export function traceProgram(source, stdin = "") {
       case "empty":
         return;
       case "main":
-        return runScope(() => sequence(node.body.statements));
+        callStack.push("main()");
+        try { return runScope(() => sequence(node.body.statements)); }
+        finally { callStack.pop(); }
       case "block":
         return runScope(() => sequence(node.statements));
       case "declare":
@@ -342,11 +396,11 @@ export function traceProgram(source, stdin = "") {
         );
         return node.kind;
       case "return":
-        record(
-          node,
-          `Return ${convert(numeric(node.value), "int", node)} from main.`,
-        );
-        return "return";
+        {
+          const value = node.value ? numeric(node.value) : undefined;
+          record(node, value === undefined ? "Return from this function." : `Return ${value}.`);
+          return { kind: "return", value };
+        }
       case "cout": {
         const text = node.args
           .map((arg) => (arg.kind === "text" ? arg.value : numeric(arg)))
@@ -364,11 +418,18 @@ export function traceProgram(source, stdin = "") {
             token = input[consumed];
           if (token === undefined)
             fail(node, `Add an integer to Standard input for ${ref.label}.`);
-          if (!/^[+-]?\d+$/.test(token))
-            fail(node, `Expected an integer input, found '${token}'.`);
+          let value;
+          if (ref.entry.type === "string") value = token;
+          else if (ref.entry.type === "double") {
+            value = Number(token);
+            if (!Number.isFinite(value)) fail(node, `Expected a number, found '${token}'.`);
+          } else {
+            if (!/^[+-]?\d+$/.test(token)) fail(node, `Expected an integer input, found '${token}'.`);
+            value = integer(Number(token), node);
+          }
           consumed++;
           messages.push(
-            `Read ${write(ref, integer(Number(token), node), node)} into ${ref.label}.`,
+            `Read ${write(ref, value, node)} into ${ref.label}.`,
           );
         }
         record(node, messages.join(" "));
@@ -385,7 +446,7 @@ export function traceProgram(source, stdin = "") {
           write(a, second, node);
           write(b, first, node);
           record(node, `Swap ${a.label} and ${b.label}.`);
-        } else if (call.kind === "method" && call.method === "push_back") {
+        } else if (call.kind === "method" && ["push_back", "push"].includes(call.method)) {
           argumentsOf(call, 1);
           const entry = collection(call);
           if (entry.constant) fail(node, `${call.id} is const.`);
@@ -398,6 +459,15 @@ export function traceProgram(source, stdin = "") {
             write: true,
           });
           record(node, `Append ${entry.value.at(-1)} to ${call.id}.`);
+        } else if (call.kind === "method" && call.method === "pop") {
+          argumentsOf(call, 0);
+          const entry = collection(call);
+          if (entry.constant) fail(node, `${call.id} is const.`);
+          if (!entry.value.length) fail(node, `${call.id} is empty.`);
+          const removed = entry.container === "queue" ? entry.value[0] : entry.value.at(-1);
+          entry.value = entry.container === "queue" ? entry.value.slice(1) : entry.value.slice(0, -1);
+          accesses.push({ id: call.id, index: null, write: true });
+          record(node, `Remove ${removed} from ${call.id}.`);
         } else {
           const value = numeric(call);
           record(node, `Evaluate the expression to ${value}.`);

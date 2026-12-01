@@ -101,7 +101,7 @@ test("invalid or oversized programs return actionable diagnostics", () => {
     ["int a = int(pow(-1, 0.5));", /not finite/],
     ["int a = int(2147483648.0);", /range of int/],
     ["cout << 5.0 % 2;", /Remainder requires integer operands/],
-    ["while (true) {}", /1,500 steps/],
+    ["while (true) {}", /1,000 steps/],
     ["int a[999999999];", /128/],
     ["int n = 9007199254740992;", /safe integer/],
     ["int a = ;", /Line 1:/],

@@ -112,10 +112,12 @@ function AlgorithmSimulator({
   const frames = program?.frames ?? snapshots;
   const snap = frames[Math.min(step, frames.length - 1)],
     final = step >= frames.length - 1;
-  const { i, pre, sum, currentValue, activeLine, explanation } = snap;
+  const { i, pre, sum, currentValue } = snap;
+  const activeLine = program ? snap.line : snap.activeLine;
+  const explanation = program ? snap.action : snap.explanation;
   const lines = program?.lines ?? code;
   const variables = program
-    ? snap.variables
+    ? Object.entries(snap.variables)
     : [
         ["i", i],
         ["A[i]", currentValue],
@@ -137,11 +139,11 @@ function AlgorithmSimulator({
       <div className="page-heading sim-heading">
         <div>
           <h2>
-            {program ? "Custom C++ workspace" : "Build the running total"}
+            {program ? "Universal code workspace" : "Build the running total"}
           </h2>
           <p>
             {program
-              ? "Trace your C++ program one operation at a time."
+              ? `Trace your ${program.language === "javascript" ? "JavaScript" : program.language === "pseudocode" ? "pseudocode" : "C++"} program one operation at a time.`
               : "Trace the prefix array one operation at a time."}
           </p>
         </div>
@@ -161,7 +163,7 @@ function AlgorithmSimulator({
         <section className="panel sim-array">
           <div className="panel-title">
             <Braces size={20} />
-            <h2>{program ? "Custom C++" : "Prefix Sum"}</h2>
+            <h2>{program ? "Automatic 2D trace" : "Prefix Sum"}</h2>
             <span className="count-pill">
               Step {step + 1} of {frames.length}
             </span>
@@ -258,7 +260,7 @@ function AlgorithmSimulator({
           <section className="panel code-panel">
             <div className="panel-title">
               <Code2 size={19} />
-              <h2>{program ? "C++ source" : "Pseudocode"}</h2>
+              <h2>{program ? (program.language === "javascript" ? "JavaScript source" : program.language === "pseudocode" ? "Pseudocode" : "C++ source") : "Pseudocode"}</h2>
             </div>
             <ol
               ref={listing}
@@ -290,7 +292,7 @@ function AlgorithmSimulator({
                   key={name}
                   className={
                     program
-                      ? snap.accesses.some((a) => a.id === name && a.write)
+                      ? snap.changedVars.includes(name)
                         ? "updated"
                         : ""
                       : (activeLine === 2 && name !== "sum") ||

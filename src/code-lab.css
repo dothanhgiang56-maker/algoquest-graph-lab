@@ -124,6 +124,72 @@
   max-width: 100%;
   padding-bottom: 5px;
 }
+.matrix-scroll {
+  overflow: auto;
+  max-width: 100%;
+  padding: 9px 0 4px;
+}
+.trace-matrix {
+  display: grid;
+  grid-template-columns: 28px repeat(var(--matrix-columns), minmax(48px, 1fr));
+  gap: 6px;
+  min-width: max-content;
+  align-items: stretch;
+}
+.trace-matrix .cell {
+  min-width: 48px;
+  min-height: 43px;
+  height: auto;
+  padding: 6px;
+}
+.matrix-index {
+  display: grid;
+  place-items: center;
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.graph-trace svg {
+  display: block;
+  width: min(100%, 440px);
+  margin: 8px auto 0;
+  border: 1px solid #2f3c57;
+  border-radius: 10px;
+  background: radial-gradient(circle at center, #19243a, #0f1728);
+}
+.graph-trace line {
+  stroke: #64718d;
+  stroke-width: 2;
+}
+.graph-trace circle {
+  fill: #202c45;
+  stroke: #8b98b8;
+  stroke-width: 2;
+}
+.graph-trace text {
+  fill: #eef2ff;
+  text-anchor: middle;
+  font: 600 13px var(--mono);
+}
+.graph-trace .visited circle { fill: #174d54; stroke: var(--cyan); }
+.graph-trace .current circle { fill: #694c1c; stroke: #ffd166; stroke-width: 3; }
+.call-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 15px;
+  padding: 13px;
+  border: 1px solid #40506f;
+  border-radius: 9px;
+  background: #111a2c;
+}
+.call-stack strong { color: #d9e1f7; }
+.call-stack code {
+  padding: 7px 9px;
+  border-left: 3px solid var(--violet);
+  background: #1b2439;
+  color: #c9b7ff;
+  overflow-wrap: anywhere;
+}
 .trace-array {
   display: flex;
   gap: 6px;

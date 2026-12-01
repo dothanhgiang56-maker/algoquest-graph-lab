@@ -25,7 +25,7 @@ const precedence = new Map([
   ["%", 6],
 ]);
 const reserved = new Set(
-  "int long const bool true false return for while break continue if else using namespace std cin cout endl vector main do switch char double float unsigned void auto new delete class struct".split(
+  "int long const bool string true false return for while break continue if else using namespace std cin cout endl vector queue stack main do switch char double float unsigned void auto new delete class struct".split(
     " ",
   ),
 );
@@ -48,7 +48,7 @@ function lex(source) {
     const value = match[0];
     if (value[0] === "#") {
       if (
-        !/^#\s*include\s*<(?:iostream|vector|algorithm|cmath|cstdlib|bits\/stdc\+\+\.h)>\s*(?:\/\/.*)?$/.test(
+        !/^#\s*include\s*<(?:iostream|vector|queue|stack|string|algorithm|cmath|cstdlib|bits\/stdc\+\+\.h)>\s*(?:\/\/.*)?$/.test(
           value,
         )
       )
@@ -151,8 +151,6 @@ export function parseProgram(source) {
     const id = name();
     if (eat("(")) {
       const returnsDouble = floatingFunctions.has(id);
-      if (!returnsDouble && !["min", "max", "abs", "swap"].includes(id))
-        fail(line, `Function '${id}' is outside the supported C++ subset.`);
       const args = values(")");
       return {
         kind: "call",
@@ -162,15 +160,18 @@ export function parseProgram(source) {
         floating: returnsDouble || args.some((arg) => arg.floating),
       };
     }
-    if (eat("[")) {
-      const index = expression();
-      expect("]");
-      return { kind: "cell", line, id, index };
+    if (at("[")) {
+      const indices = [];
+      while (eat("[")) {
+        indices.push(expression());
+        expect("]");
+      }
+      return { kind: "cell", line, id, index: indices[0], indices };
     }
     if (eat(".")) {
       const method = name();
       expect("(");
-      if (!["size", "push_back"].includes(method))
+      if (!["size", "push_back", "push", "pop", "front", "back", "top", "empty"].includes(method))
         fail(line, `Unsupported vector method '${method}'.`);
       return { kind: "method", line, id, method, args: values(")") };
     }
@@ -210,8 +211,8 @@ export function parseProgram(source) {
     return left;
   }
   const typeStart = () =>
-    ["const", "int", "long", "bool", "vector"].includes(here().value) ||
-    (at("std") && tokens[pos + 2]?.value === "vector");
+    ["const", "int", "long", "double", "bool", "string", "vector", "queue", "stack"].includes(here().value) ||
+    (at("std") && ["vector", "queue", "stack", "string"].includes(tokens[pos + 2]?.value));
   function scalarType() {
     if (eat("long")) {
       eat("long");
@@ -219,6 +220,8 @@ export function parseProgram(source) {
       return "int";
     }
     if (eat("bool")) return "bool";
+    if (eat("double")) return "double";
+    if (eat("string")) return "string";
     expect("int");
     return "int";
   }
@@ -226,22 +229,25 @@ export function parseProgram(source) {
     const { line } = here(),
       constant = eat("const");
     standardPrefix();
-    const vector = eat("vector");
-    if (vector) expect("<");
+    const container = ["vector", "queue", "stack"].includes(here().value) ? take().value : null;
+    const vector = container === "vector";
+    if (container) expect("<");
     const type = scalarType();
-    if (vector) expect(">");
+    if (container) expect(">");
     const entries = [];
     do {
       const id = name(),
-        array = eat("[");
+        sizes = [];
       let size = null,
         init = null,
         fill = null;
-      if (array) {
-        if (vector) fail(line, "Use one-dimensional arrays or vectors.");
-        if (!at("]")) size = expression();
+      while (eat("[")) {
+        if (container) fail(line, "Do not combine a container with array brackets.");
+        sizes.push(at("]") ? null : expression());
         expect("]");
       }
+      const array = sizes.length > 0;
+      size = sizes[0] || null;
       if (vector && eat("(")) {
         size = expression();
         if (eat(",")) fill = expression();
@@ -251,9 +257,9 @@ export function parseProgram(source) {
         if (eat("{")) init = values("}");
         else if (assigned) init = expression();
       }
-      entries.push({ id, array, size, init, fill });
+      entries.push({ id, array, sizes, size, init, fill });
     } while (eat(","));
-    return { kind: "declare", line, vector, type, constant, entries };
+    return { kind: "declare", line, vector, container, type, constant, entries };
   }
   function action() {
     const { line } = here();
@@ -350,7 +356,7 @@ export function parseProgram(source) {
       };
     }
     if (eat("return")) {
-      const value = expression();
+      const value = at(";") ? null : expression();
       expect(";");
       return { kind: "return", line, value };
     }
@@ -381,8 +387,35 @@ export function parseProgram(source) {
     expect(";");
     return node;
   }
-  const statements = [];
+  const statements = [], functions = [];
   let hasMain = false;
+  function looksLikeFunction() {
+    let at = pos;
+    if (tokens[at]?.value === "const") at++;
+    if (tokens[at]?.value === "std" && tokens[at + 1]?.value === "::") at += 2;
+    if (tokens[at]?.value === "long") { at++; if (tokens[at]?.value === "long") at++; if (tokens[at]?.value === "int") at++; }
+    else if (["int", "double", "bool", "string", "void"].includes(tokens[at]?.value)) at++;
+    else return false;
+    return isIdentifier(tokens[at]?.value) && tokens[at + 1]?.value === "(";
+  }
+  function functionDefinition() {
+    const { line } = here();
+    const constant = eat("const");
+    standardPrefix();
+    const returnType = eat("void") ? "void" : scalarType();
+    const id = name();
+    expect("(");
+    const params = [];
+    if (!at(")")) do {
+      standardPrefix();
+      const type = scalarType();
+      params.push({ id: name(), type });
+    } while (eat(","));
+    expect(")");
+    if (!at("{")) fail(here().line, `Expected the body of ${id}().`);
+    const body = statement();
+    return { kind: "function", line, id, returnType, constant, params, body };
+  }
   while (!at("<end>")) {
     if (eat("using")) {
       expect("namespace");
@@ -401,7 +434,8 @@ export function parseProgram(source) {
       statements.push({ kind: "main", line: here().line, body: statement() });
       hasMain = true;
       if (!at("<end>")) fail(here().line, "Place declarations before main().");
-    } else statements.push(statement());
+    } else if (looksLikeFunction()) functions.push(functionDefinition());
+    else statements.push(statement());
   }
   if (!statements.length) fail(1, "Enter a C++ program or a snippet to trace.");
   if (hasMain) {
@@ -410,5 +444,5 @@ export function parseProgram(source) {
     );
     if (stray) fail(stray.line, "Put executable statements inside main().");
   }
-  return { statements, hasMain };
+  return { statements, hasMain, functions };
 }

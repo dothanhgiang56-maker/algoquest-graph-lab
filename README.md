@@ -10,6 +10,7 @@ hồ sơ người dùng vào ứng dụng có sẵn, triển khai và kiểm th�
 - [Kiến trúc, 13 bảng dữ liệu và bảo mật](docs/ARCHITECTURE.md)
 - [Kết quả kiểm thử và bàn giao](docs/TEST-RESULTS.md)
 - [So sánh Neon/Supabase và hướng dẫn Vercel](docs/DEPLOYMENT.md)
+- [Universal 2D Code Visualizer và trace schema](docs/UNIVERSAL-VISUALIZER.md)
 
 ## Chạy local
 
@@ -72,7 +73,9 @@ frontier, đường đi và bản nháp theo thuật toán được giữ.
 Compile & run và chấm C++ chạy trong **WASM cô lập phía server**. Local dùng
 worker riêng; Vercel chấm inline theo từng request nên không cần tiến trình chạy
 liên tục. Frontend chỉ gửi source và hiển thị kết quả.
-Các trình mô phỏng vẫn thông dịch tập con thuật toán có giới hạn để tạo trace.
+Universal visualizer thông dịch C++ subset, JavaScript và pseudocode thành cùng
+trace JSON rồi tự dựng biến, mảng 1D/2D, graph, call stack và console. Trace chạy
+trong worker với giới hạn 1.000 bước; không hardcode renderer theo thuật toán.
 
 ## Kiểm thử và build
 
