@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { traceSource } from "../src/trace/run.js";
+import { cppAlgorithmExamples } from "../src/cpp/algorithm-examples.js";
 
 test("C++ traces use the universal JSON schema", () => {
   const program = traceSource("int a[2]={1,2}; a[1]=7; cout << a[1];", "", "cpp");
@@ -80,4 +81,20 @@ PRINT total`;
   assert.deepEqual(program.lines, source.split("\n"));
   assert.equal(program.trace.at(-1).consoleOutput, "7\n");
   assert.equal(program.trace.at(-1).line, 6);
+});
+
+test("every non-prefix simulator has a working built-in C++ trace", () => {
+  const expected = {
+    "binary-search": "3",
+    dfs: "0 1 3 2 4 5",
+    bfs: "0 1 2 3 4 5",
+    dijkstra: "0 3 1 4 7",
+  };
+  for (const [id, example] of Object.entries(cppAlgorithmExamples)) {
+    const program = traceSource(example.source, example.stdin, "cpp");
+    assert.equal(program.trace.at(-1).consoleOutput.trim(), expected[id]);
+    assert.ok(program.trace.length <= 1000);
+    if (["dfs", "bfs", "dijkstra"].includes(id))
+      assert.deepEqual(program.trace.at(-1).graphs[0].edges.length, id === "dijkstra" ? 6 : 5);
+  }
 });

@@ -37,6 +37,7 @@ import { api } from "./account/api.js";
 import AuthPage from "./account/AuthPage.jsx";
 import ProfilePage from "./account/ProfilePage.jsx";
 import "./account/account.css";
+import { cppAlgorithmProgram } from "./cpp/algorithm-examples.js";
 
 const brandIcon = document.querySelector('link[rel="icon"]').href;
 const pages = {
@@ -104,7 +105,10 @@ function App() {
   const selectedAlgorithm =
     page === "Simulator" ? route.algorithm : lastAlgorithm.current;
   const activeProgram = lab.active ? lab.program : null;
-  const traceLength = activeProgram?.frames.length ?? snapshots.length;
+  const traceLength =
+    activeProgram?.frames.length ??
+    cppAlgorithmProgram(selectedAlgorithm)?.frames.length ??
+    snapshots.length;
   function switchProgram(nextLab) {
     setPlaying(false);
     setStep(0);
@@ -159,7 +163,7 @@ function App() {
     document.title = name + " | AlgoQuest";
   }, [page, route.algorithm]);
   useEffect(() => {
-    if (!playing || page !== "Simulator" || route.algorithm !== "prefix-sum")
+    if (!playing || page !== "Simulator")
       return;
     const timer = setTimeout(() => {
       const next = Math.min(step + 1, traceLength - 1);
@@ -344,9 +348,13 @@ function App() {
               algorithm={route.algorithm}
               selectAlgorithm={selectAlgorithm}
               program={activeProgram}
-              editCode={() => {
+              editCode={(program) => {
                 setPlaying(false);
-                setDialog({ type: "code-editor" });
+                setDialog({
+                  type: "code-editor",
+                  program,
+                  preferProgram: Boolean(program),
+                });
               }}
               showCourse={() => switchProgram({ ...lab, active: false })}
               step={step}
@@ -386,7 +394,8 @@ function App() {
         >
           {dialog.type === "code-editor" && (
             <CodeEditor
-              program={lab.program}
+              program={dialog.program || lab.program}
+              preferProgram={dialog.preferProgram}
               onLoad={(program) => switchProgram({ program, active: true })}
               cancel={() => setDialog(null)}
             />

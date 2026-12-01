@@ -142,20 +142,22 @@ function lastEditor() {
   }
 }
 
-export function CodeEditor({ program, onLoad, cancel }) {
+export function CodeEditor({ program, preferProgram = false, onLoad, cancel }) {
   const account = useAccount();
   const [draft] = useState(lastEditor);
   const [source, setSource] = useState(
-    draft?.source ?? program?.source ?? examples[0].source,
+    (preferProgram ? program?.source : null) ?? draft?.source ?? program?.source ?? examples[0].source,
   );
   const [stdin, setStdin] = useState(
-    draft?.stdin ?? program?.stdin ?? examples[0].stdin,
+    (preferProgram ? program?.stdin : null) ?? draft?.stdin ?? program?.stdin ?? examples[0].stdin,
   );
   const [standard, setStandard] = useState(
     draft?.standard === "c++23" ? "c++23" : "c++26",
   );
   const [language, setLanguage] = useState(
-    ["javascript", "pseudocode"].includes(draft?.language)
+    preferProgram && program?.language
+      ? program.language
+      : ["javascript", "pseudocode"].includes(draft?.language)
       ? draft.language
       : ["javascript", "pseudocode"].includes(program?.language)
         ? program.language

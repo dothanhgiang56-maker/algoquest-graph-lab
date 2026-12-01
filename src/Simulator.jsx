@@ -1,6 +1,4 @@
-import React, { useLayoutEffect, useRef } from "react";
-import GraphSimulator from "./graph/GraphSimulator";
-import BinarySearchSimulator from "./BinarySearchSimulator.jsx";
+import React, { useLayoutEffect, useMemo, useRef } from "react";
 import { algorithms, algorithmById } from "./algorithms.js";
 import { AlgorithmIcon } from "./AlgorithmVisual.jsx";
 import { pageHref } from "./navigation.js";
@@ -23,10 +21,15 @@ import {
 import { snapshots, DATA, code } from "./model";
 import { Bar } from "./Dashboard";
 import { CustomMemory, ProgramOutput } from "./CodeLab";
+import { cppAlgorithmProgram } from "./cpp/algorithm-examples.js";
 
 export default function Simulator(props) {
   const algorithm =
     algorithmById[props.algorithm] || algorithmById["prefix-sum"];
+  const courseProgram = useMemo(() => {
+    return cppAlgorithmProgram(algorithm.id);
+  }, [algorithm.id]);
+  const shownProgram = props.program || courseProgram;
   return (
     <>
       <a className="back-link" href="#dashboard">
@@ -74,16 +77,13 @@ export default function Simulator(props) {
           </span>
         </div>
       </section>
-      {algorithm.graphName ? (
-        <GraphSimulator
-          key={algorithm.id}
-          initialAlgorithm={algorithm.graphName}
-        />
-      ) : algorithm.id === "binary-search" ? (
-        <BinarySearchSimulator />
-      ) : (
-        <AlgorithmSimulator {...props} />
-      )}
+      <AlgorithmSimulator
+        {...props}
+        algorithm={algorithm}
+        program={shownProgram}
+        custom={Boolean(props.program)}
+        editCode={() => props.editCode(shownProgram)}
+      />
       <div className="simulator-next panel">
         <div>
           <h2>Ready to put it into practice?</h2>
@@ -108,6 +108,8 @@ function AlgorithmSimulator({
   showCourse,
   speed,
   setSpeed,
+  algorithm,
+  custom,
 }) {
   const frames = program?.frames ?? snapshots;
   const snap = frames[Math.min(step, frames.length - 1)],
@@ -139,23 +141,29 @@ function AlgorithmSimulator({
       <div className="page-heading sim-heading">
         <div>
           <h2>
-            {program ? "Universal code workspace" : "Build the running total"}
+            {program
+              ? custom
+                ? "Custom code workspace"
+                : `${algorithm.name} in C++`
+              : "Build the running total"}
           </h2>
           <p>
             {program
-              ? `Trace your ${program.language === "javascript" ? "JavaScript" : program.language === "pseudocode" ? "pseudocode" : "C++"} program one operation at a time.`
+              ? custom
+                ? `Trace your ${program.language === "javascript" ? "JavaScript" : program.language === "pseudocode" ? "pseudocode" : "C++"} program one operation at a time.`
+                : "Follow the built-in C++ implementation line by line, then load your own code and input."
               : "Trace the prefix array one operation at a time."}
           </p>
         </div>
         <div className="program-actions">
-          {program && (
+          {custom && (
             <button className="secondary" onClick={showCourse}>
-              Back to Prefix Sum
+              Back to {algorithm.shortName}
             </button>
           )}
           <button className="primary" onClick={editCode}>
             <Code2 size={16} />
-            {program ? "Edit code" : "Load code"}
+            {custom ? "Edit code" : "Load C++ code"}
           </button>
         </div>
       </div>

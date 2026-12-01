@@ -13,6 +13,12 @@ Simulator dùng ba lớp độc lập, không gắn renderer với tên thuật 
    SVG, call stack và console từ dữ liệu trace. Không có nhánh riêng cho sort,
    search, traversal hay một thuật toán cụ thể.
 
+Các trang Binary Search, DFS, BFS và Dijkstra đều nạp sẵn một chương trình C++
+và input mẫu qua cùng pipeline ở trên. Nút **Load C++ code** mở đúng mã nguồn
+của thuật toán đang xem; người học có thể sửa code/input rồi bấm **Simulate
+code** để tạo lại toàn bộ trace. Prefix Sum vẫn giữ bài hướng dẫn trực quan sẵn
+có và dùng chung cửa sổ nhập code khi người học muốn chạy chương trình riêng.
+
 ## Ngôn ngữ
 
 - C++ subset: `int`, `long long`, `double`, `bool`, `string`, mảng 1D/2D,
